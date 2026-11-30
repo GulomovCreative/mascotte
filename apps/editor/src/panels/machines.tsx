@@ -4,7 +4,7 @@ import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import { setDocumentField } from '../model/commands.ts';
 import { attempt, editor, frame, problem, state } from '../store.ts';
-import { numberOf } from './document-panel.tsx';
+import { NumberField } from './motions.tsx';
 import { PlayButton, playingScene, previewing } from './playing.tsx';
 
 type Transition = NonNullable<MachineDocument['transitions']>[number];
@@ -94,40 +94,6 @@ function removeMachine(machines: readonly unknown[], index: number): void {
 /** A condition on `input` of `type`, at its kind's default: a number `> 0`, a bool true, a trigger fired. */
 function conditionFor(input: string, type: unknown): Condition {
   return type === 'number' ? { input, op: '>', value: 0 } : { input };
-}
-
-/**
- * A number field. Emptied, an `optional` one gives `undefined`; otherwise, and for text that is not
- * a number, nothing changes and the stored value shows again.
- */
-function NumberField(props: {
-  label: string;
-  value: unknown;
-  placeholder?: string;
-  optional?: boolean;
-  onValue(next: number | undefined): void;
-}) {
-  const value = typeof props.value === 'number' ? props.value : undefined;
-  return (
-    <label>
-      {props.label}
-      <input
-        type="number"
-        step="any"
-        value={value ?? ''}
-        placeholder={props.placeholder}
-        onChange={(event) => {
-          const input = event.currentTarget as HTMLInputElement;
-          const next = numberOf(input);
-          if (next === null || (next === undefined && !props.optional)) {
-            input.value = value === undefined ? '' : String(value);
-            return;
-          }
-          props.onValue(next);
-        }}
-      />
-    </label>
-  );
 }
 
 /** A name and a button that adds something by it. */

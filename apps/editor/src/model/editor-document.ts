@@ -2,6 +2,7 @@ import {
   type AnimationLayer,
   Animator,
   type Clip,
+  type Constraint,
   LOOP_MODES,
   type Node,
   Scene,
@@ -33,6 +34,8 @@ export interface BuiltScene {
   readonly solo: AnimationLayer | null;
   /** The clip that layer plays (the document's own object), or `null`. */
   readonly soloClip: Clip | null;
+  /** The document's constraints that have a name (a gaze, say), by name; none shown solo. */
+  readonly constraints: ReadonlyMap<string, Constraint>;
 }
 
 /** The result of `check`: a scene for a document that builds, its issues for one that does not. */
@@ -152,13 +155,14 @@ export function check(document: MascotDocument, preview: Preview = {}): Checked 
   let animator: Animator;
   let solo: AnimationLayer | null = null;
   let soloClip: Clip | null = null;
+  let constraints: ReadonlyMap<string, Constraint>;
   const { palette, params, solo: shown } = previewOf(document, preview);
   const options = { ...(palette === undefined ? {} : { palette }), ...(params ? { params } : {}) };
   try {
     built = buildDocument(document, options);
     scene = new Scene(built.root);
     animator = new Animator(scene, { rig: built.rig });
-    built.animate(animator);
+    constraints = built.animate(animator).constraints;
     animator.evaluate();
   } catch (error) {
     if (error instanceof DocumentError && error.issues.length > 0) {
@@ -186,6 +190,7 @@ export function check(document: MascotDocument, preview: Preview = {}): Checked 
     scene = new Scene(built.root);
     animator = new Animator(scene, { rig: built.rig });
     soloClip = clipOf(document, shown.motion) ?? null;
+    constraints = new Map();
     solo = animator.addLayer({ name: 'solo' });
     try {
       solo.play(soloClip as Clip, { time: shown.time });
@@ -208,6 +213,7 @@ export function check(document: MascotDocument, preview: Preview = {}): Checked 
       sources: sourceMap(built.root, document),
       solo,
       soloClip,
+      constraints,
     },
   };
 }

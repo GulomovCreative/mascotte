@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App, bottomTab } from '../src/app.tsx';
 import { newDocument } from '../src/files/documents.ts';
 import { previewing } from '../src/panels/playing.tsx';
-import { openDocument, problem, state } from '../src/store.ts';
+import { editor, frame, openDocument, problem, state } from '../src/store.ts';
+import { viewportPointer } from '../src/viewport/viewport.tsx';
 
 let host: HTMLDivElement | null = null;
 
@@ -136,8 +137,12 @@ describe('constraints and springs', () => {
       expect(gaze()?.weight).toBe(0);
       point(200, -100);
       await expect.poll(() => gaze()?.weight, { timeout: 3000 }).toBeGreaterThan(0.9);
+      // It looks up and to the right of its head, where the pointer is (y goes down).
       const aimed = gaze();
-      expect(aimed?.kind === 'aim' ? aimed.point : null).not.toBeNull();
+      const looked = aimed?.kind === 'aim' ? aimed.point : null;
+      const head = aimed?.node.localToWorld({ x: 0, y: 0, z: 0 }, aimed.node.pivot);
+      expect(looked?.x).toBeGreaterThan(head?.x ?? Number.POSITIVE_INFINITY);
+      expect(looked?.y).toBeLessThan(head?.y ?? Number.NEGATIVE_INFINITY);
       document
         .querySelector('canvas.viewport')
         ?.dispatchEvent(new PointerEvent('pointerleave', { pointerId: 1 }));
@@ -199,6 +204,88 @@ describe('constraints and springs', () => {
     expect(state.value.issues).toEqual([]);
     await press('Remove Constraint 1');
     expect(state.value.document.constraints).toBeUndefined();
+  });
+
+  it('tries the gaze chosen, found by name, and leaves the others alone', async () => {
+    const pip = readDocument(pipDocument());
+    await mount({
+      ...pip,
+      constraints: [
+        { kind: 'limitRotation', target: { slot: 'body' } },
+        { name: 'eyes', kind: 'aim', target: { slot: 'eye.L' }, weight: 0.5 },
+        { name: 'look', kind: 'lookAt', target: { slot: 'head' } },
+        { name: 'off', kind: 'aim', target: { slot: 'head' }, enabled: false },
+      ],
+    } as MascotDocument);
+    const gazes = [...control<HTMLSelectElement>('Gaze').options].map((each) => each.value);
+    expect(gazes).toEqual(['eyes', 'look']);
+    await change('Gaze', 'look');
+    await press('Play');
+    const constraints = () => state.value.scene?.animator.constraints ?? [];
+    // Stored at full weight, the gaze starts at 0, as the player's does, until the pointer comes.
+    const start = frame.value;
+    await expect.poll(() => frame.value, { timeout: 3000 }).toBeGreaterThan(start + 2);
+    expect(constraints()[2]?.weight).toBe(0);
+    point(-200, 100);
+    await expect.poll(() => constraints()[2]?.weight, { timeout: 3000 }).toBeGreaterThan(0.9);
+    const look = constraints()[2];
+    const looked = look?.kind === 'lookAt' ? look.point : null;
+    const head = look?.node.localToWorld({ x: 0, y: 0, z: 0 }, look.node.pivot);
+    expect(looked?.x).toBeLessThan(head?.x ?? Number.NEGATIVE_INFINITY);
+    expect(looked?.y).toBeGreaterThan(head?.y ?? Number.POSITIVE_INFINITY);
+    expect(constraints()[1]?.weight).toBe(0.5);
+    await press('Stop');
+    // A goal node makes it no gaze, and replaces a goal point.
+    await change('Constraint 2 at', 'id:body');
+    await change('Constraint 3 kind', 'aim');
+    await change('Constraint 3 at', 'id:body');
+    expect(state.value.document.constraints?.[2]).toEqual({
+      name: 'look',
+      kind: 'aim',
+      target: { slot: 'head' },
+      at: 'body',
+    });
+    expect(control<HTMLSelectElement>('Gaze').disabled).toBe(true);
+  });
+
+  it('starts a vector at its default, refuses emptying a tip, and undoes each edit', async () => {
+    const pip = readDocument(pipDocument());
+    await mount(without(pip));
+    await press('Add constraint');
+    await change('Constraint 1 kind', 'lookAt');
+    await change('Constraint 1 up y', '1');
+    const first = () => state.value.document.constraints?.[0] as unknown as Record<string, unknown>;
+    expect(first().up).toEqual({ x: 0, y: 1, z: 0 });
+    await change('Constraint 1 max angle', '0.5');
+    // An aim takes the axis and the angle limit of a lookAt; not its up.
+    await change('Constraint 1 kind', 'aim');
+    expect(first()).toEqual({ kind: 'aim', target: { slot: 'head' }, maxAngle: 0.5 });
+    await change('Constraint 1 axis x', '1');
+    expect(first().axis).toEqual({ x: 1, y: 0, z: 1 });
+    await change('Constraint 1 axis x', '');
+    expect(first().axis).toBeUndefined();
+    await press('Add spring');
+    const tip = state.value.document.springs?.[0]?.tip;
+    await change('Spring 1 tip x', '');
+    expect(state.value.document.springs?.[0]?.tip).toEqual(tip);
+    expect(control('Spring 1 tip x').value).toBe(String(tip?.x));
+    expect(state.value.issues).toEqual([]);
+    // Each edit is a step.
+    editor.value.undo();
+    await settle();
+    expect(state.value.document.springs).toBeUndefined();
+    editor.value.undo();
+    expect(first().axis).toEqual({ x: 1, y: 0, z: 1 });
+    editor.value.redo();
+    expect(first().axis).toBeUndefined();
+  });
+
+  it('forgets the pointer when the viewport goes', async () => {
+    await mount(readDocument(pipDocument()));
+    point(10, 10);
+    expect(viewportPointer.value).not.toBeNull();
+    if (host) render(null, host);
+    await expect.poll(() => viewportPointer.value).toBeNull();
   });
 
   it('shows malformed lists and entries without breaking, each removable', async () => {

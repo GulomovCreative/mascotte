@@ -31,8 +31,9 @@ function Panel(props: { title: string; area: string; children?: ComponentChildre
 const tabId = (tab: BottomTab) => `tab-${tab.toLowerCase().replace(/\s+/g, '-')}`;
 
 /**
- * The bottom panel: the timeline, the state machine editor and the constraints, in tabs. Only the open tab is a
- * tab stop; the arrow keys, Home and End move between tabs (the tabs pattern of ARIA).
+ * The bottom panel: the timeline, the state machine editor and the constraints, in tabs. Only the
+ * open tab is a tab stop; the arrow keys, Home and End move between tabs (the tabs pattern of
+ * ARIA).
  */
 function BottomPanel() {
   const open = bottomTab.value;
@@ -95,9 +96,9 @@ function BottomPanel() {
 }
 
 /**
- * The editor: a menu bar, the viewport in the middle, the scene tree on the left, the inspector
- * on the right, the timeline, the state machine editor and the constraints in tabs at the bottom (docs/EDITOR.md,
- * 3.9; the preview comes with #97).
+ * The editor: a menu bar, the viewport in the middle, the scene tree on the left, the inspector on
+ * the right, the timeline, the state machine editor and the constraints in tabs at the bottom
+ * (docs/EDITOR.md, 3.9; the preview comes with #97).
  */
 export function App() {
   return (
