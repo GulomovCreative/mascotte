@@ -520,9 +520,15 @@ const looked = new WeakMap<Constraint, Vec3>();
  * Turns the gaze named `name` towards the pointer over the viewport, as the player does: its
  * weight starts at 0, eases to 1 while the pointer is there and back to 0 when it leaves (time
  * constant 1/6 s), and its point, under the pointer 120 units in front of its node, eases after
- * the pointer (it jumps there the first time). Each scene built anew starts again.
+ * the pointer (it jumps there the first time); one chosen before eases back to 0. Each scene
+ * built anew starts again.
  */
 function aimGaze(scene: BuiltScene, name: string, dt: number, started: WeakSet<Constraint>): void {
+  const ease = 1 - Math.exp(-dt * 6);
+  // A gaze chosen before (another picked while playing) eases back to the pose.
+  for (const [other, each] of scene.constraints) {
+    if (other !== name && started.has(each)) each.weight -= each.weight * ease;
+  }
   const gaze = scene.constraints.get(name);
   if ((gaze?.kind !== 'aim' && gaze?.kind !== 'lookAt') || gaze.at !== null) return;
   if (!started.has(gaze)) {
@@ -530,7 +536,6 @@ function aimGaze(scene: BuiltScene, name: string, dt: number, started: WeakSet<C
     gaze.weight = 0;
   }
   const pointer = viewportPointer.peek();
-  const ease = 1 - Math.exp(-dt * 6);
   gaze.weight = Math.min(1, Math.max(0, gaze.weight + ((pointer ? 1 : 0) - gaze.weight) * ease));
   if (!pointer) return;
   const node = gaze.node;

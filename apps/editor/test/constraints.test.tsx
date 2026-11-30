@@ -234,6 +234,10 @@ describe('constraints and springs', () => {
     expect(looked?.x).toBeLessThan(head?.x ?? Number.NEGATIVE_INFINITY);
     expect(looked?.y).toBeGreaterThan(head?.y ?? Number.POSITIVE_INFINITY);
     expect(constraints()[1]?.weight).toBe(0.5);
+    // Another gaze chosen while playing: the one before eases back to the pose.
+    await change('Gaze', 'eyes');
+    await expect.poll(() => constraints()[2]?.weight, { timeout: 3000 }).toBeLessThan(0.1);
+    await expect.poll(() => constraints()[1]?.weight, { timeout: 3000 }).toBeGreaterThan(0.9);
     await press('Stop');
     // A goal node makes it no gaze, and replaces a goal point.
     await change('Constraint 2 at', 'id:body');
