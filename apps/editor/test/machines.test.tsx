@@ -4,7 +4,7 @@ import { render } from 'preact';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App, bottomTab } from '../src/app.tsx';
 import { newDocument } from '../src/files/documents.ts';
-import { previewing } from '../src/panels/machines.tsx';
+import { previewing } from '../src/panels/playing.tsx';
 import { offeredDraft, openDocument, problem, state } from '../src/store.ts';
 
 let host: HTMLDivElement | null = null;

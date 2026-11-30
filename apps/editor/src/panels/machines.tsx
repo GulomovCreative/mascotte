@@ -1,11 +1,11 @@
 import { CONDITION_OPS, INPUT_NAME_PATTERN, INPUT_TYPES, type InputType } from '@mascotte/engine';
 import type { MachineDocument, MascotDocument } from '@mascotte/format';
 import { signal } from '@preact/signals';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { setDocumentField } from '../model/commands.ts';
-import type { EditorDocument } from '../model/editor-document.ts';
 import { attempt, editor, frame, problem, state } from '../store.ts';
 import { numberOf } from './document-panel.tsx';
+import { PlayButton, playingScene, previewing } from './playing.tsx';
 
 type Transition = NonNullable<MachineDocument['transitions']>[number];
 type Condition = NonNullable<Transition['conditions']>[number];
@@ -21,12 +21,6 @@ const opened = signal<{ editor: unknown; machine: number; transition: number | n
   machine: 0,
   transition: null,
 });
-/**
- * The editor whose document the preview plays (its animator stepped, its machines driven by the
- * inputs), or `null`. Another editor shown (another document, a prefab's mode) stops it.
- */
-export const previewing = signal<EditorDocument | null>(null);
-
 function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -100,17 +94,6 @@ function removeMachine(machines: readonly unknown[], index: number): void {
 /** A condition on `input` of `type`, at its kind's default: a number `> 0`, a bool true, a trigger fired. */
 function conditionFor(input: string, type: unknown): Condition {
   return type === 'number' ? { input, op: '>', value: 0 } : { input };
-}
-
-/**
- * Stops the preview, and builds the scene it played again at rest (the animator stepped it into a
- * pose), in the editor it played in. A failure to build is said in the menu bar.
- */
-function stopPreview(): void {
-  const played = previewing.peek();
-  if (!played) return;
-  previewing.value = null;
-  attempt('Could not stop it', () => played.rest());
 }
 
 /**
@@ -201,12 +184,6 @@ function Choice<V extends string>(props: {
       </select>
     </label>
   );
-}
-
-/** The scene the preview plays in the editor shown, or `undefined` when it plays none. */
-function playingScene() {
-  const { scene, stale } = state.value;
-  return previewing.value === editor.value && scene && !stale ? scene : undefined;
 }
 
 /**
@@ -820,52 +797,10 @@ function ActiveStates() {
  * built again at rest, on Stop, when the panel closes, and when the document has issues.
  */
 function Preview(props: { machines: readonly unknown[] }) {
-  const { scene, stale, preview } = state.value;
-  const played = previewing.value;
-  const on = played === editor.value;
+  const { scene, stale } = state.value;
+  const on = previewing.value === editor.value;
   // The inputs panel shows what the engine holds: it renders again after each change of one.
   const [, redraw] = useState(0);
-  useEffect(() => {
-    if (!played) return;
-    let last = performance.now();
-    let id = requestAnimationFrame(function step(now) {
-      if (previewing.peek() !== played) return;
-      // Another document, or a prefab's mode: what it played goes back to rest.
-      if (editor.peek() !== played) {
-        stopPreview();
-        return;
-      }
-      // Each frame steps the animator of the scene shown: a new one after an edit starts over.
-      const shown = played.state;
-      if (!shown.scene || shown.stale) {
-        problem.value = 'The document has issues: fix them to play it.';
-        stopPreview();
-        return;
-      }
-      try {
-        // A frame after a stall or a hidden tab steps at most 0.1 s, and never back.
-        shown.scene.animator.update(Math.min(Math.max(0, (now - last) / 1000), 0.1));
-      } catch (error) {
-        console.error(error);
-        problem.value = `Could not play it: ${error instanceof Error ? error.message : String(error)}`;
-        stopPreview();
-        return;
-      }
-      last = now;
-      frame.value += 1;
-      id = requestAnimationFrame(step);
-    });
-    return () => cancelAnimationFrame(id);
-  }, [played]);
-  // Closed while playing (another tab), the preview it started stops: the scene goes back to rest.
-  // Another panel's preview is not this one's to stop (a panel's cleanup may come late).
-  const started = useRef<EditorDocument | null>(null);
-  useEffect(
-    () => () => {
-      if (started.current !== null && previewing.peek() === started.current) stopPreview();
-    },
-    [],
-  );
   const inputs = scene && !stale ? scene.animator.inputs : null;
   const names = [
     ...new Set(
@@ -880,27 +815,7 @@ function Preview(props: { machines: readonly unknown[] }) {
     <fieldset class="group machine-preview" aria-label="Preview">
       <legend>Try it</legend>
       <div class="field-row">
-        <button
-          type="button"
-          aria-label={on ? 'Stop' : 'Play'}
-          disabled={!inputs}
-          onClick={() => {
-            if (on) {
-              stopPreview();
-              return;
-            }
-            // The machines play the document as it is: a clip open solo closes first.
-            const { solo: _, ...rest } = preview;
-            attempt('Could not play it', () => {
-              const current = editor.value;
-              if (preview.solo) current.setPreview(rest);
-              started.current = current;
-              previewing.value = current;
-            });
-          }}
-        >
-          {on ? '■ Stop' : '▶ Play'}
-        </button>
+        <PlayButton />
         <ActiveStates />
       </div>
       <div class="field-row">

@@ -497,7 +497,7 @@ Status: **in progress** · [milestone](https://github.com/GulomovCreative/mascot
 - [x] Editor timeline ([#93](https://github.com/GulomovCreative/mascotte/issues/93))
 - [x] Editor behaviors, blends and library motions ([#94](https://github.com/GulomovCreative/mascotte/issues/94))
 - [x] Editor state machine editor ([#95](https://github.com/GulomovCreative/mascotte/issues/95))
-- [ ] Editor constraints and springs ([#96](https://github.com/GulomovCreative/mascotte/issues/96))
+- [x] Editor constraints and springs ([#96](https://github.com/GulomovCreative/mascotte/issues/96))
 - [ ] Editor preview and export ([#97](https://github.com/GulomovCreative/mascotte/issues/97))
 
 **Done when** the reference mascots can be rebuilt in the editor and play in the player as the originals do (EDITOR.md, section 1). The editor is published with the project site (#48).

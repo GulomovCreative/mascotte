@@ -35,6 +35,13 @@ type Draw = (scene: Scene, camera: Camera, frame: Frame) => void;
 
 /** Which camera the viewport looks through: its own orbit, or the document's within its frame. */
 export const viewCamera = signal<'orbit' | 'document'>('orbit');
+
+/**
+ * Where the pointer is over the viewport: in the drawn frame's units from its center, with the
+ * camera it was drawn through (for the gaze the constraints panel tries); `null` off it.
+ */
+export const viewportPointer = signal<{ camera: Camera; x: number; y: number } | null>(null);
+
 /**
  * The orbit, or `null` until the first turn, pan or zoom; meanwhile the viewport starts it,
  * unturned, from the document's camera as it is now.
@@ -516,6 +523,12 @@ export function Viewport() {
       };
     };
     const onMove = (event: PointerEvent) => {
+      const at = centered(event);
+      viewportPointer.value = {
+        camera: drawn.camera,
+        x: at.x / drawn.scale,
+        y: at.y / drawn.scale,
+      };
       if (grab && event.pointerId === grab.id) {
         if (event.buttons === 0 || grab.editor !== editor.peek()) {
           endGrab();
@@ -607,6 +620,10 @@ export function Viewport() {
       if (grab?.id === event.pointerId) endGrab(true);
     };
     canvas.addEventListener('pointercancel', onCancel);
+    const onLeave = () => {
+      viewportPointer.value = null;
+    };
+    canvas.addEventListener('pointerleave', onLeave);
     canvas.addEventListener('wheel', onWheel, { passive: false });
 
     // It also fires once on observing: the first frame, if the effect ran before layout.
@@ -633,6 +650,8 @@ export function Viewport() {
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onCancel);
+      canvas.removeEventListener('pointerleave', onLeave);
+      onLeave();
       canvas.removeEventListener('wheel', onWheel);
       renderer.destroy();
     };

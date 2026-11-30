@@ -116,13 +116,13 @@ function numberInputs(document: MascotDocument): string[] {
  * number, or an emptied field that is not optional, changes nothing and shows the stored value
  * again.
  */
-function NumberField(props: {
+export function NumberField(props: {
   label: string;
   value: unknown;
   placeholder?: string;
   optional?: boolean;
   /** Takes the number; `false` refuses it, and the stored value shows again. */
-  onValue(next: number | undefined): boolean | undefined;
+  onValue(next: number | undefined): unknown;
 }) {
   const value = typeof props.value === 'number' ? props.value : undefined;
   return (
