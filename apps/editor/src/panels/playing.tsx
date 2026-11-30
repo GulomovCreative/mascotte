@@ -53,9 +53,10 @@ export function PlayButton(props: {
       }
       // Each frame steps the animator of the scene shown: a new one after an edit starts over.
       const shown = played.state;
+      // Stopped first: what went wrong stays shown over a failure to rest.
       if (!shown.scene || shown.stale) {
-        problem.value = 'The document has issues: fix them to play it.';
         stopPreview();
+        problem.value = 'The document has issues: fix them to play it.';
         return;
       }
       try {
@@ -65,8 +66,8 @@ export function PlayButton(props: {
         shown.scene.animator.update(dt);
       } catch (error) {
         console.error(error);
-        problem.value = `Could not play it: ${error instanceof Error ? error.message : String(error)}`;
         stopPreview();
+        problem.value = `Could not play it: ${error instanceof Error ? error.message : String(error)}`;
         return;
       }
       last = now;

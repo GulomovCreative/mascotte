@@ -211,17 +211,18 @@ the player reads it as is, and nothing the editor stores is needed to play it.
   `limitRotation`, with their targets (ids or slots), weights and names; for springs: target,
   tip, frequency, damping, angle limit. A named `aim` or `lookAt` aimed at a point is tried as a
   gaze with the pointer.
-- **In the editor** (the Constraints tab): the constraints in their order of evaluation, each
-  with its kind (a new kind keeps the name, target, weight and switch; a chain's `mid` and a
-  copy's `from` start at its target), name, target, weight, whether it runs and its kind's
-  options (a goal node, which replaces a goal point; axes; angle limit; a chain's tip and pole;
-  what a copy copies; rotation bounds, each optional, and their Euler order); then the springs
-  with their target, tip, frequency, damping and angle limit. An emptied number is the default
-  again. Lists and entries that are malformed are shown as such and can be removed. "Play"
-  steps the document's animator as the machines' preview does, and the gaze chosen (a named
-  `aim` or `lookAt` with no goal node) follows the pointer over the viewport as the player's
-  does: its weight eases in while the pointer is there and out when it leaves. Constraints
-  are not reordered yet.
+- **In the editor** (the Constraints tab): the constraints in their order of evaluation, each with
+  its kind (a new kind keeps the name, target, weight, switch and the options both kinds take; a
+  chain's `mid` and a copy's `from` start at its target), name, target, weight, whether it runs and
+  its kind's options (a goal node, which replaces a goal point; axes; angle limit; a chain's tip
+  and pole; what a copy copies; rotation bounds, each optional, and their Euler order); then the
+  springs with their target, tip, frequency, damping and angle limit. An emptied optional number is
+  the default again (a tip, which has none, keeps its value). Lists and entries that are malformed
+  are shown as such and can be removed. "Play" steps the document's animator as the machines'
+  preview does, and the gaze chosen (a named `aim` or `lookAt` that runs, with no goal node)
+  follows the pointer over the viewport as the player's does: its weight starts at 0 and eases in
+  while the pointer is there and out when it leaves, and the point it looks at eases after the
+  pointer. Constraints are not reordered yet.
 
 ### 3.8. Preview
 
@@ -237,7 +238,8 @@ the player reads it as is, and nothing the editor stores is needed to play it.
 ### 3.9. User interface
 
 - **Layout**: the viewport in the middle, the tree on the left, the inspector on the right, the
-  timeline, the state machine editor and the constraints in tabs at the bottom, the preview in a panel or a window.
+  timeline, the state machine editor and the constraints in tabs at the bottom, the preview in a
+  panel or a window.
 - **UI library**: Preact with signals: small, JSX, and signals fit a store that commands change.
 - **Keys**: undo and redo, delete, duplicate, gizmo modes, play and pause, frame the selection.
 

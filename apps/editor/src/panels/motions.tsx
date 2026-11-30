@@ -122,7 +122,8 @@ export function NumberField(props: {
   placeholder?: string;
   optional?: boolean;
   /** Takes the number; `false` refuses it, and the stored value shows again. */
-  onValue(next: number | undefined): unknown;
+  // biome-ignore lint/suspicious/noConfusingVoidType: setters that return nothing take it too.
+  onValue(next: number | undefined): boolean | void;
 }) {
   const value = typeof props.value === 'number' ? props.value : undefined;
   return (

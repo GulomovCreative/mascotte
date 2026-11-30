@@ -1,5 +1,6 @@
 import {
   CONSTRAINT_KINDS,
+  type Constraint,
   type ConstraintKind,
   type ConstraintSpec,
   type SpringOptions,
@@ -7,6 +8,7 @@ import {
 } from '@mascotte/engine';
 import type { ConstraintDocument, MascotDocument } from '@mascotte/format';
 import { euler, type Vec3 } from '@mascotte/math';
+import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { boundSlots } from '../model/clips.ts';
 import { setDocumentField } from '../model/commands.ts';
@@ -19,6 +21,13 @@ import { PlayButton } from './playing.tsx';
 
 type Entry = Readonly<Record<string, unknown>>;
 type Field = 'constraints' | 'springs';
+/** The props of a constraint's or a spring's fields. */
+interface FieldsProps {
+  index: number;
+  entry: Entry;
+  set(next: Entry): void;
+  remove(): void;
+}
 
 function isObject(value: unknown): value is Entry {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -172,18 +181,36 @@ function isKind(kind: unknown): kind is ConstraintKind {
   return (CONSTRAINT_KINDS as readonly unknown[]).includes(kind);
 }
 
+/** The options each kind takes besides its kind, target, weight and switch (as the engine has them). */
+const KIND_OPTIONS = {
+  aim: ['at', 'point', 'axis', 'maxAngle'],
+  lookAt: ['at', 'point', 'axis', 'up', 'worldUp', 'maxAngle'],
+  twoBoneIK: ['at', 'point', 'mid', 'tip', 'pole'],
+  copyTransform: ['from', 'position', 'rotation', 'scale'],
+  limitRotation: ['min', 'max', 'order'],
+} as const satisfies {
+  readonly [K in ConstraintKind]: readonly Exclude<
+    keyof Extract<ConstraintSpec, { kind: K }>,
+    'kind' | 'target' | 'weight' | 'enabled'
+  >[];
+};
+
 /**
- * The options of a constraint of `kind` made from `entry`: its name, target, weight and whether
- * it runs stay; the nodes a chain or a copy needs start at its target, a chain's tip 10 below.
+ * The options of a constraint of `kind` made from `entry`: its name, target, weight, whether it
+ * runs and the options both kinds take stay; the nodes a chain or a copy needs start at its
+ * target, a chain's tip 10 below.
  */
 function changedKind(entry: Entry, kind: ConstraintKind): Entry {
-  const kept = Object.fromEntries(
-    ['name', 'target', 'weight', 'enabled']
-      .filter((key) => key in entry)
-      .map((key) => [key, entry[key]]),
+  const keys: readonly string[] = ['name', 'target', 'weight', 'enabled', ...KIND_OPTIONS[kind]];
+  const kept: Record<string, unknown> = Object.fromEntries(
+    keys.filter((key) => key in entry).map((key) => [key, entry[key]]),
   );
-  if (kind === 'twoBoneIK') return { ...kept, kind, mid: entry.target, tip: { x: 0, y: 10, z: 0 } };
-  if (kind === 'copyTransform') return { ...kept, kind, from: entry.target };
+  const target = entry.target;
+  if (kind === 'twoBoneIK') {
+    if (!('mid' in kept) && target !== undefined) kept.mid = target;
+    kept.tip ??= { x: 0, y: 10, z: 0 };
+  }
+  if (kind === 'copyTransform' && !('from' in kept) && target !== undefined) kept.from = target;
   return { ...kept, kind };
 }
 
@@ -289,12 +316,17 @@ function KindFields(props: { label: string; entry: Entry; set(next: Entry): void
           <label>
             {`${label} order`}
             <select
-              value={typeof entry.order === 'string' ? entry.order : 'XYZ'}
+              value={entry.order === undefined ? 'XYZ' : String(entry.order)}
               onChange={(event) => {
                 const next = (event.currentTarget as HTMLSelectElement).value;
                 field('order')(next === 'XYZ' ? undefined : next);
               }}
             >
+              {/* An order the engine does not have stays listed (the engine reports it). */}
+              {entry.order === undefined ||
+              (euler.EULER_ORDERS as readonly unknown[]).includes(entry.order) ? null : (
+                <option value={String(entry.order)}>{String(entry.order)}</option>
+              )}
               {euler.EULER_ORDERS.map((order) => (
                 <option key={order} value={order}>
                   {order}
@@ -310,12 +342,7 @@ function KindFields(props: { label: string; entry: Entry; set(next: Entry): void
 }
 
 /** One constraint: its kind, name, target, weight, whether it runs, and its kind's options. */
-function ConstraintFields(props: {
-  index: number;
-  entry: Entry;
-  set(next: Entry): void;
-  remove(): void;
-}) {
+function ConstraintFields(props: FieldsProps) {
   const { index, entry, set } = props;
   const label = `Constraint ${index + 1}`;
   const kind = entry.kind;
@@ -377,12 +404,7 @@ function ConstraintFields(props: {
 }
 
 /** One spring: its target, tip, frequency, damping and angle limit. */
-function SpringFields(props: {
-  index: number;
-  entry: Entry;
-  set(next: Entry): void;
-  remove(): void;
-}) {
+function SpringFields(props: FieldsProps) {
   const { index, entry, set } = props;
   const label = `Spring ${index + 1}`;
   const number = (key: string, title: string, placeholder: string) => (
@@ -427,7 +449,7 @@ function List(props: {
   title: string;
   list: readonly unknown[] | null;
   make(): unknown;
-  Fields: typeof SpringFields;
+  Fields: (props: FieldsProps) => JSX.Element;
 }) {
   const { field, title, list, Fields } = props;
   const noun = field === 'constraints' ? 'Constraint' : 'Spring';
@@ -473,50 +495,72 @@ function List(props: {
   );
 }
 
-/** Whether a stored constraint can be a gaze: a named `aim` or `lookAt` aimed at a point. */
+/**
+ * Whether a stored constraint can be a gaze: a named `aim` or `lookAt` that runs, with no goal
+ * node (the gaze sets its point).
+ */
 function isGaze(entry: unknown): entry is Entry & { name: string } {
   return (
     isObject(entry) &&
     typeof entry.name === 'string' &&
     (entry.kind === 'aim' || entry.kind === 'lookAt') &&
-    (entry.at === undefined || entry.at === null)
+    (entry.at === undefined || entry.at === null) &&
+    entry.enabled !== false
   );
 }
 
 // Scratch for the gaze's step.
 const pivot = { x: 0, y: 0, z: 0 };
 const view = { x: 0, y: 0, z: 0 };
-const looked = { x: 0, y: 0, z: 0 };
+const target = { x: 0, y: 0, z: 0 };
+/** Where each gaze looks, eased towards the pointer; one not yet aimed is not here. */
+const looked = new WeakMap<Constraint, Vec3>();
 
 /**
- * Turns the gaze, constraint `index` of the document, towards the pointer over the viewport, as
- * the player does: its weight eases to 1 while the pointer is there and back to 0 when it leaves
- * (time constant 1/6 s), and its point is under the pointer, 120 units in front of its node.
+ * Turns the gaze named `name` towards the pointer over the viewport, as the player does: its
+ * weight starts at 0, eases to 1 while the pointer is there and back to 0 when it leaves (time
+ * constant 1/6 s), and its point, under the pointer 120 units in front of its node, eases after
+ * the pointer (it jumps there the first time). Each scene built anew starts again.
  */
-function aimGaze(scene: BuiltScene, index: number, dt: number): void {
-  const gaze = scene.animator.constraints[index];
-  if (gaze?.kind !== 'aim' && gaze?.kind !== 'lookAt') return;
+function aimGaze(scene: BuiltScene, name: string, dt: number, started: WeakSet<Constraint>): void {
+  const gaze = scene.constraints.get(name);
+  if ((gaze?.kind !== 'aim' && gaze?.kind !== 'lookAt') || gaze.at !== null) return;
+  if (!started.has(gaze)) {
+    started.add(gaze);
+    gaze.weight = 0;
+  }
   const pointer = viewportPointer.peek();
   const ease = 1 - Math.exp(-dt * 6);
   gaze.weight = Math.min(1, Math.max(0, gaze.weight + ((pointer ? 1 : 0) - gaze.weight) * ease));
   if (!pointer) return;
   const node = gaze.node;
   pointer.camera.toView(view, node.localToWorld(pivot, node.pivot));
-  const point = pointer.camera.unproject(looked, pointer.x, pointer.y, view.z + 120);
-  if (point) gaze.point = point;
+  if (!pointer.camera.unproject(target, pointer.x, pointer.y, view.z + 120)) return;
+  const point = looked.get(gaze);
+  if (point) {
+    point.x += (target.x - point.x) * ease;
+    point.y += (target.y - point.y) * ease;
+    point.z += (target.z - point.z) * ease;
+  } else {
+    looked.set(gaze, { ...target });
+  }
+  gaze.point = looked.get(gaze) as Vec3;
 }
 
 /** Play, and the gaze the pointer over the viewport drives while it plays. */
 function Preview(props: { constraints: readonly unknown[] }) {
-  const names = props.constraints.filter(isGaze).map((entry) => entry.name);
+  const names = [...new Set(props.constraints.filter(isGaze).map((entry) => entry.name))];
   const [chosen, choose] = useState<string | null>(null);
   const gaze = chosen !== null && names.includes(chosen) ? chosen : (names[0] ?? null);
-  const index = props.constraints.findIndex((entry) => isGaze(entry) && entry.name === gaze);
+  // The gazes this panel has started: each starts at weight 0, as the player's does.
+  const [started] = useState(() => new WeakSet<Constraint>());
   return (
     <fieldset class="group machine-preview" aria-label="Preview">
       <legend>Try it</legend>
       <div class="field-row">
-        <PlayButton beforeStep={index < 0 ? undefined : (scene, dt) => aimGaze(scene, index, dt)} />
+        <PlayButton
+          beforeStep={gaze === null ? undefined : (scene, dt) => aimGaze(scene, gaze, dt, started)}
+        />
         <label>
           Gaze
           <select
@@ -525,7 +569,7 @@ function Preview(props: { constraints: readonly unknown[] }) {
             onChange={(event) => choose((event.currentTarget as HTMLSelectElement).value)}
           >
             {names.length === 0 ? (
-              <option value="">no named aim or lookAt at a point</option>
+              <option value="">no named aim or lookAt without a goal node</option>
             ) : null}
             {names.map((name) => (
               <option key={name} value={name}>

@@ -40,7 +40,9 @@ export const viewCamera = signal<'orbit' | 'document'>('orbit');
  * Where the pointer is over the viewport: in the drawn frame's units from its center, with the
  * camera it was drawn through (for the gaze the constraints panel tries); `null` off it.
  */
-export const viewportPointer = signal<{ camera: Camera; x: number; y: number } | null>(null);
+export const viewportPointer = signal<Readonly<{ camera: Camera; x: number; y: number }> | null>(
+  null,
+);
 
 /**
  * The orbit, or `null` until the first turn, pan or zoom; meanwhile the viewport starts it,
@@ -305,6 +307,16 @@ export function Viewport() {
     // What the last frame was drawn with, for picking and panning: its camera, its size in its
     // own units, and how many CSS pixels a unit is.
     let drawn = { camera: fallback, width: 1, height: 1, scale: 1 };
+    // The pointer over the canvas, in CSS pixels from its center, or `null` off it.
+    let hovered: { x: number; y: number } | null = null;
+    const pointAt = (at: { x: number; y: number }) => {
+      hovered = at;
+      viewportPointer.value = {
+        camera: drawn.camera,
+        x: at.x / drawn.scale,
+        y: at.y / drawn.scale,
+      };
+    };
 
     // A frame that fails to draw is reported, not thrown: the effect that draws it runs inside
     // whatever changed the state, the store's own updates included.
@@ -329,7 +341,7 @@ export function Viewport() {
       // Read first, so the effect keeps watching them even when this frame draws nothing.
       void [
         state.value,
-        // A scene stepped in place (the machines' preview) is drawn again on each step.
+        // A scene stepped in place (the preview's Play) is drawn again on each step.
         frame.value,
         viewCamera.value,
         orbit.value,
@@ -370,6 +382,8 @@ export function Viewport() {
       const frameWidth = width / scale;
       const frameHeight = height / scale;
       drawn = { camera, width: frameWidth, height: frameHeight, scale };
+      // The pointer over the viewport follows a new camera or scale without moving.
+      if (hovered) pointAt(hovered);
       const background = view?.background;
       renderer.draw(built?.scene ?? empty, camera, {
         width: frameWidth,
@@ -523,12 +537,7 @@ export function Viewport() {
       };
     };
     const onMove = (event: PointerEvent) => {
-      const at = centered(event);
-      viewportPointer.value = {
-        camera: drawn.camera,
-        x: at.x / drawn.scale,
-        y: at.y / drawn.scale,
-      };
+      pointAt(centered(event));
       if (grab && event.pointerId === grab.id) {
         if (event.buttons === 0 || grab.editor !== editor.peek()) {
           endGrab();
@@ -621,6 +630,7 @@ export function Viewport() {
     };
     canvas.addEventListener('pointercancel', onCancel);
     const onLeave = () => {
+      hovered = null;
       viewportPointer.value = null;
     };
     canvas.addEventListener('pointerleave', onLeave);
