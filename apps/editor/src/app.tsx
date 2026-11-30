@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { DraftBanner, MenuBar, PrefabBanner } from './menu.tsx';
+import { Constraints } from './panels/constraints.tsx';
 import { DocumentPanel } from './panels/document-panel.tsx';
 import { Inspector } from './panels/inspector.tsx';
 import { Machines } from './panels/machines.tsx';
@@ -10,7 +11,7 @@ import { state } from './store.ts';
 import { Viewport } from './viewport/viewport.tsx';
 
 /** The tabs of the bottom panel. */
-export const BOTTOM_TABS = ['Timeline', 'State machines'] as const;
+export const BOTTOM_TABS = ['Timeline', 'State machines', 'Constraints'] as const;
 export type BottomTab = (typeof BOTTOM_TABS)[number];
 
 /** The open tab of the bottom panel. */
@@ -30,7 +31,7 @@ function Panel(props: { title: string; area: string; children?: ComponentChildre
 const tabId = (tab: BottomTab) => `tab-${tab.toLowerCase().replace(/\s+/g, '-')}`;
 
 /**
- * The bottom panel: the timeline and the state machine editor, in tabs. Only the open tab is a
+ * The bottom panel: the timeline, the state machine editor and the constraints, in tabs. Only the open tab is a
  * tab stop; the arrow keys, Home and End move between tabs (the tabs pattern of ARIA).
  */
 function BottomPanel() {
@@ -81,7 +82,13 @@ function BottomPanel() {
         ))}
       </div>
       <div class="panel-body" id="bottom-panel" role="tabpanel" aria-labelledby={tabId(open)}>
-        {open === 'Timeline' ? <Timeline /> : <Machines />}
+        {open === 'Timeline' ? (
+          <Timeline />
+        ) : open === 'State machines' ? (
+          <Machines />
+        ) : (
+          <Constraints />
+        )}
       </div>
     </section>
   );
@@ -89,7 +96,7 @@ function BottomPanel() {
 
 /**
  * The editor: a menu bar, the viewport in the middle, the scene tree on the left, the inspector
- * on the right, the timeline and the state machine editor in tabs at the bottom (docs/EDITOR.md,
+ * on the right, the timeline, the state machine editor and the constraints in tabs at the bottom (docs/EDITOR.md,
  * 3.9; the preview comes with #97).
  */
 export function App() {

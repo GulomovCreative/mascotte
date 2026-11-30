@@ -49,7 +49,7 @@ describe('editor layout', () => {
       expect(root.querySelector(`[aria-label="${label}"]`), label).not.toBeNull();
     }
     const tabs = [...root.querySelectorAll('[role=tab]')].map((tab) => tab.textContent);
-    expect(tabs).toEqual(['Timeline', 'State machines']);
+    expect(tabs).toEqual(['Timeline', 'State machines', 'Constraints']);
   });
 
   it('switches the bottom tab', async () => {
@@ -61,13 +61,15 @@ describe('editor layout', () => {
     expect(root.querySelector('[role=tabpanel]')?.getAttribute('aria-labelledby')).toBe(
       machines.id,
     );
-    // Only the open tab is a tab stop; the arrow keys move between tabs.
+    // Only the open tab is a tab stop; the arrow keys move between tabs, from the last to the first.
     expect(machines.tabIndex).toBe(0);
     machines.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    const timeline = root.querySelectorAll<HTMLButtonElement>('[role=tab]')[0];
+    const [timeline, , constraints] = root.querySelectorAll<HTMLButtonElement>('[role=tab]');
+    await expect.poll(() => constraints?.getAttribute('aria-selected')).toBe('true');
+    expect(machines.tabIndex).toBe(-1);
+    constraints?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await expect.poll(() => timeline?.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(timeline);
-    expect(machines.tabIndex).toBe(-1);
   });
 
   it('fits the viewport canvas to its panel, also when the panel resizes', async () => {
