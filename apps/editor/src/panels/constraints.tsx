@@ -90,7 +90,7 @@ function TargetField(props: {
   const { document } = state.value;
   const slots = Object.keys(boundSlots(document));
   const ids = [...expandedIds(document)].sort();
-  const value = props.value === undefined || props.value === null ? '' : targetValue(props.value);
+  const value = targetValue(props.value);
   const options = [...slots.map((slot) => `slot:${slot}`), ...ids.map((id) => `id:${id}`)];
   const listed = options.includes(value) || (value === '' && props.optional);
   return (
@@ -238,21 +238,6 @@ function KindFields(props: { label: string; entry: Entry; set(next: Entry): void
   );
   switch (entry.kind) {
     case 'aim':
-      return (
-        <>
-          <div class="field-row">
-            {at}
-            {maxAngle}
-          </div>
-          <VectorField
-            label={`${label} axis`}
-            value={entry.axis}
-            fallback={Z}
-            optional
-            set={field('axis')}
-          />
-        </>
-      );
     case 'lookAt':
       return (
         <>
@@ -267,20 +252,24 @@ function KindFields(props: { label: string; entry: Entry; set(next: Entry): void
             optional
             set={field('axis')}
           />
-          <VectorField
-            label={`${label} up`}
-            value={entry.up}
-            fallback={UP}
-            optional
-            set={field('up')}
-          />
-          <VectorField
-            label={`${label} world up`}
-            value={entry.worldUp}
-            fallback={UP}
-            optional
-            set={field('worldUp')}
-          />
+          {entry.kind === 'lookAt' ? (
+            <>
+              <VectorField
+                label={`${label} up`}
+                value={entry.up}
+                fallback={UP}
+                optional
+                set={field('up')}
+              />
+              <VectorField
+                label={`${label} world up`}
+                value={entry.worldUp}
+                fallback={UP}
+                optional
+                set={field('worldUp')}
+              />
+            </>
+          ) : null}
         </>
       );
     case 'twoBoneIK':
@@ -541,15 +530,16 @@ function aimGaze(scene: BuiltScene, name: string, dt: number, started: WeakSet<C
   const node = gaze.node;
   pointer.camera.toView(view, node.localToWorld(pivot, node.pivot));
   if (!pointer.camera.unproject(target, pointer.x, pointer.y, view.z + 120)) return;
-  const point = looked.get(gaze);
+  let point = looked.get(gaze);
   if (point) {
     point.x += (target.x - point.x) * ease;
     point.y += (target.y - point.y) * ease;
     point.z += (target.z - point.z) * ease;
   } else {
-    looked.set(gaze, { ...target });
+    point = { ...target };
+    looked.set(gaze, point);
   }
-  gaze.point = looked.get(gaze) as Vec3;
+  gaze.point = point;
 }
 
 /** Play, and the gaze the pointer over the viewport drives while it plays. */
