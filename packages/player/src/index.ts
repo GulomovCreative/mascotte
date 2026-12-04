@@ -1,5 +1,8 @@
 // Embedding the player in a page. See docs/PLAN.md, sections 5.9, 5.11, 7 and stage 4.
 
+// The frame loop players run on, so a page needs only this package.
+export { Ticker } from '@mascotte/engine';
+
 export type { FrameOptions, FramesOptions, InputChange } from './export.ts';
 export {
   bindTickerToPage,
