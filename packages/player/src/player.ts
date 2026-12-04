@@ -244,8 +244,8 @@ export class Player {
   }
 
   /**
-   * The running document's camera. A page may move it (orbit, zoom) and the next frame shows it;
-   * `load` builds a new one from the new document.
+   * The running document's camera. A page may move it (orbit, zoom): a playing player shows it on
+   * its next frame, a paused one after `render()`. `load` replaces it with the new document's.
    */
   get camera(): Camera {
     return this.#running.camera;

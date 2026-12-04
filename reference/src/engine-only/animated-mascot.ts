@@ -17,8 +17,8 @@ import type { AnimatedScene } from './scenes.ts';
 /*
  * The example mascot: it waves (a clip), breathes and sways (additive behaviors), blinks at
  * random (behaviors on a layer masked to the head), now and then tilts its head, and its ears
- * swing after the head on springs. Its head can follow a point (the pointer, in the
- * playground) through an `aim` constraint. Two state machines read its inputs: its smile
+ * swing after the head on springs. Its head can follow a point a page sets (under the pointer,
+ * say) through an `aim` constraint. Two state machines read its inputs: its smile
  * widens with `mood`, and a `poke` makes it hop and gasp. The layers depend only on time and
  * constraints keep no state, so with springs off, the machines in their initial states and the
  * same gaze point, weight and mood, setting the layer times gives the same frame as playing up
