@@ -286,12 +286,15 @@ export function Preview() {
   } | null>(null);
   // Whether the player played when it was last made anew: kept while none could be made.
   const playing = useRef(true);
+  // Whether the player paused during this try: a failed load could not draw the earlier version.
+  const failed = useRef(false);
   useLayoutEffect(() => {
     const source = valid ? { document, palette, params: params ?? {} } : last.current;
     const host = stage.current;
     if (!source || !host) return;
     const now = previewPlayer.peek();
     const reload = now !== null && made.current === options;
+    failed.current = false;
     try {
       if (reload) {
         if (!valid) return;
@@ -313,6 +316,7 @@ export function Preview() {
             autoplay: playing.current,
             onError: (thrown) => {
               console.error(thrown);
+              failed.current = true;
               setPaused(`Preview paused: ${messageOf(thrown)}`);
             },
           });
@@ -339,8 +343,9 @@ export function Preview() {
     } catch (thrown) {
       console.error(thrown);
       // A player left is the one before: it was not loaded, or made again from the last that loaded.
+      // If it paused, it could not draw that version either, as the paused line says.
       setError(
-        previewPlayer.peek()
+        previewPlayer.peek() && !failed.current
           ? `The preview shows an earlier version: ${messageOf(thrown)}`
           : messageOf(thrown),
       );

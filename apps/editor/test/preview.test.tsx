@@ -231,6 +231,23 @@ describe('preview', () => {
     expect(issuesText()).toBe('The preview shows an earlier version: lost again');
   });
 
+  it('shows a failed load plainly when the earlier version cannot be drawn again', async () => {
+    await mount(readDocument(gloopDocument));
+    vi.spyOn(Player.prototype, 'render')
+      .mockImplementationOnce(() => {
+        throw new Error('lost');
+      })
+      .mockImplementationOnce(() => {
+        throw new Error('lost again');
+      });
+    editor.value.execute(setDocumentField(['meta', 'name'], 'Glop'));
+    await settle();
+    const texts = [...document.querySelectorAll('.preview .document-issues')].map(
+      (each) => each.textContent,
+    );
+    expect(texts).toEqual(['lost', 'Preview paused: lost again']);
+  });
+
   it('stays paused through options it could not be made with', async () => {
     await mount(readDocument(gloopDocument));
     await press('Pause');
