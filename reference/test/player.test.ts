@@ -612,8 +612,8 @@ describe('Player', () => {
         ),
       );
     const still = await play([]);
-    // 0.3 s is frame 3, though 0.3 × 10 is a little over 3. The poke is made before the step
-    // from frame 3, and the hop it starts shows from frame 5, as machines step after layers.
+    // 0.3 s is frame 3. The poke is made before the step from frame 3, and the hop it starts
+    // shows from frame 5, as machines step after layers.
     const late = await play([{ at: 0.3, input: 'poke' }]);
     expect(late.slice(0, 5)).toEqual(still.slice(0, 5));
     for (let i = 5; i < 8; i++) expect(late[i]).not.toBe(still[i]);
@@ -670,7 +670,8 @@ describe('Player', () => {
     await refuse({ at: 0.5, input: 'poke' }, late);
     await refuse({ at: 0.45, input: 'poke' }, late);
     await refuse({ at: 0.4, input: 'poke' }, late);
-    expect(await play([{ at: 0.39, input: 'poke' }])).toHaveLength(5);
+    // On the frame before the last, a poke is made but the hop it starts would show after the last.
+    expect(await play([{ at: 0.39, input: 'poke' }])).toEqual(still);
     await expect(
       player.exportFrames({ duration: 0.01, inputs: [{ at: 0, input: 'poke' }] }),
     ).rejects.toThrow(/a sequence of one frame shows no change/);

@@ -21,8 +21,8 @@ const UTF8 = 0x0800;
 /**
  * A ZIP archive of `files`, stored without compression (frames are PNG, compressed already, or
  * small SVG). Names are paths inside the archive, each at most 65 535 bytes as UTF-8. At most
- * 65 534 files, their entries (headers and data) under 4 GiB in all: no ZIP64, whose markers
- * these limits keep clear of.
+ * 65 534 files, their entries (headers and data) under 4 GiB in all, as is their central
+ * directory: no ZIP64, whose markers these limits keep clear of.
  */
 export async function zip(files: readonly { name: string; blob: Blob }[]): Promise<Blob> {
   if (files.length >= 0xffff)
@@ -69,6 +69,8 @@ export async function zip(files: readonly { name: string; blob: Blob }[]): Promi
     if (offset >= 0xffffffff) throw new RangeError('A ZIP without ZIP64 holds under 4 GiB.');
   }
   const size = central.reduce((sum, part) => sum + (part as ArrayBufferView).byteLength, 0);
+  if (size >= 0xffffffff)
+    throw new RangeError('A ZIP without ZIP64 has a central directory under 4 GiB.');
   const end = new DataView(new ArrayBuffer(22));
   end.setUint32(0, 0x06054b50, true);
   end.setUint16(8, files.length, true);
