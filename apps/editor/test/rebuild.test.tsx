@@ -17,7 +17,7 @@ import { App, bottomTab } from '../src/app.tsx';
 import { documentText, newDocument } from '../src/files/documents.ts';
 import { type DocPath, nodeAt, pathString } from '../src/model/paths.ts';
 import { toggled } from '../src/panels/scene-tree.tsx';
-import { offeredDraft, openDocument, problem, state } from '../src/store.ts';
+import { offeredDraft, openDocument, prefabMode, problem, state } from '../src/store.ts';
 
 /*
  * The editor's done criterion (docs/EDITOR.md, 1): Gloop and Miso rebuilt from an empty document
@@ -365,29 +365,45 @@ async function gaze(want: ConstraintDocument): Promise<void> {
 /**
  * `built` as saved and read again, set beside `want`: what the editor does by design and a
  * reader cannot tell apart is left out. Nodes the editor made have ids (docs/EDITOR.md, 3.1),
- * dropped where `want`'s have none; empty props are none; and numbers within 1e-5 of `want`'s
- * are `want`'s (rotations are typed as Euler angles, the reference stores 6 decimals).
+ * dropped where `want`'s have none; empty props are none; and a rotation's numbers within 1e-5 of
+ * `want`'s are `want`'s (rotations are typed as Euler angles, the reference stores 6 decimals).
  */
-function asSaved(built: MascotDocument, want: MascotDocument): unknown {
-  const like = (value: unknown, other: unknown): unknown => {
-    if (typeof value === 'number' && typeof other === 'number') {
-      return Math.abs(value - other) < 1e-5 ? other : value;
-    }
-    if (Array.isArray(value)) {
-      return value.map((each, i) => like(each, Array.isArray(other) ? other[i] : undefined));
-    }
-    if (!isObject(value)) return value;
-    const node = 'children' in value || 'type' in value || 'prefab' in value;
-    return Object.fromEntries(
-      Object.entries(value).flatMap(([name, each]) => {
-        const there = isObject(other) ? other[name] : undefined;
-        if (node && name === 'id' && there === undefined) return [];
-        if (node && name === 'props' && isObject(each) && Object.keys(each).length === 0) return [];
-        return [[name, like(each, there)]];
-      }),
-    );
+function asSaved(built: MascotDocument, want: MascotDocument): MascotDocument {
+  const close = (value: unknown, other: unknown): unknown =>
+    isObject(value) && isObject(other)
+      ? Object.fromEntries(
+          Object.entries(value).map(([axis, each]) => {
+            const there = other[axis];
+            const near = typeof each === 'number' && typeof there === 'number';
+            return [axis, near && Math.abs(each - there) < 1e-5 ? there : each];
+          }),
+        )
+      : value;
+  const node = (value: NodeDocument, other: NodeDocument | undefined): NodeDocument => {
+    const { id, props, children, ...rest } = value;
+    const kept =
+      props?.rotation === undefined
+        ? props
+        : { ...props, rotation: close(props.rotation, other?.props?.rotation) };
+    return {
+      ...rest,
+      ...(id === undefined || other?.id === undefined ? {} : { id }),
+      ...(kept && Object.keys(kept).length > 0 ? { props: kept as NodeDocument['props'] } : {}),
+      ...(children === undefined
+        ? {}
+        : { children: children.map((child, i) => node(child, other?.children?.[i])) }),
+    } as NodeDocument;
   };
-  return like(readDocument(documentText(built)), want);
+  const saved = readDocument(documentText(built));
+  const prefabs = Object.entries(saved.prefabs ?? {}).map(([name, prefab]) => [
+    name,
+    { ...prefab, root: node(prefab.root, want.prefabs?.[name]?.root) },
+  ]);
+  return {
+    ...saved,
+    root: node(saved.root, want.root),
+    ...(saved.prefabs === undefined ? {} : { prefabs: Object.fromEntries(prefabs) }),
+  };
 }
 
 /** `document` without empty props, as `asSaved` leaves the rebuilt one. */
@@ -444,14 +460,54 @@ async function expectRebuilt(want: MascotDocument): Promise<void> {
   expect(played).not.toEqual(await frames(built, false));
 }
 
-/** Presses Undo, or Redo, in the menu bar until there is nothing left to take back or do again. */
-async function travel(label: 'Undo' | 'Redo'): Promise<number> {
-  let steps = 0;
-  while (!button(label).disabled) {
-    await press(label);
-    steps++;
+/**
+ * The documents the editor showed, each new one cloned as it came: the document's, and those of
+ * a prefab's mode apart. Undo and redo bring back documents seen before, which are not taken again.
+ */
+interface Recording {
+  readonly outer: MascotDocument[];
+  readonly inner: MascotDocument[];
+  stop(): void;
+}
+
+function record(): Recording {
+  const seen = new WeakSet<MascotDocument>();
+  const outer: MascotDocument[] = [];
+  const inner: MascotDocument[] = [];
+  const stop = state.subscribe(({ document }) => {
+    if (seen.has(document)) return;
+    seen.add(document);
+    (prefabMode.peek() ? inner : outer).push(structuredClone(document));
+  });
+  return { outer, inner, stop };
+}
+
+/** Presses Undo, or Redo, in the menu bar, which must be enabled. */
+async function step(label: 'Undo' | 'Redo', to: string): Promise<void> {
+  expect(button(label).disabled, `${label} ${to}`).toBe(false);
+  await press(label);
+}
+
+/**
+ * Undoes the document back to the empty one a step at a time, each step the document it was
+ * before, then redoes it the same way: one step for each change recorded.
+ */
+async function undoAndRedo(recording: Recording, archetype: string): Promise<void> {
+  recording.stop();
+  const { outer } = recording;
+  for (let i = outer.length - 2; i >= 0; i--) {
+    await step('Undo', `to change ${i}`);
+    expect(state.value.document, `undone to change ${i}`).toEqual(outer[i]);
   }
-  return steps;
+  expect(button('Undo').disabled).toBe(true);
+  expect(state.value.document).toEqual(newDocument(archetype));
+  for (let i = 1; i < outer.length; i++) {
+    await step('Redo', `to change ${i}`);
+    expect(state.value.document, `redone to change ${i}`).toEqual(outer[i]);
+  }
+  expect(button('Redo').disabled).toBe(true);
+  expect(state.value.issues).toEqual([]);
+  expect(problem.value).toBeNull();
 }
 
 /** Starts from File > New, an empty document of `archetype`. */
@@ -467,22 +523,13 @@ async function start(archetype: string): Promise<void> {
   expect(state.value.canUndo).toBe(false);
 }
 
-/** Undoes every step back to the empty document, redoes them all, and checks it again. */
-async function undoAndRedo(want: MascotDocument): Promise<void> {
-  const built = state.value.document;
-  const steps = await travel('Undo');
-  expect(state.value.document).toEqual(newDocument(want.archetype as string));
-  expect(await travel('Redo')).toBe(steps);
-  expect(state.value.document).toBe(built);
-  await expectRebuilt(want);
-}
-
 describe('rebuilding the reference mascots', () => {
   it('rebuilds Gloop from an empty document, and undoes and redoes it', {
-    timeout: 120_000,
+    timeout: 300_000,
   }, async () => {
     const gloop = readDocument(gloopDocument);
     await start('blob');
+    const recording = record();
     await documentFields(gloop);
 
     // The tree: the new document's body sphere becomes the blob, under a body of its own.
@@ -523,14 +570,15 @@ describe('rebuilding the reference mascots', () => {
     await machine(gloop.machines?.[0] as MachineDocument);
 
     await expectRebuilt(gloop);
-    await undoAndRedo(gloop);
+    await undoAndRedo(recording, 'blob');
   });
 
   it('rebuilds Miso from an empty document, and undoes and redoes it', {
-    timeout: 180_000,
+    timeout: 600_000,
   }, async () => {
     const miso = readDocument(misoDocument);
     await start('quadruped');
+    const recording = record();
     await documentFields(miso);
 
     // The tree: the new document's body sphere becomes the chest, its head sphere the skull, each
@@ -590,7 +638,22 @@ describe('rebuilding the reference mascots', () => {
     await rename(selectedId(), 'inner');
     await shape([], catEar.root);
     expect(state.value.issues).toEqual([]);
+    // Inside the mode, its own steps undo and redo before Done makes them one.
+    const { inner } = recording;
+    await step('Undo', 'in the prefab');
+    expect(state.value.document).toEqual(inner.at(-2));
+    expect(prefabMode.value?.name).toBe('catEar');
+    await step('Redo', 'in the prefab');
+    expect(state.value.document).toEqual(inner.at(-1));
     await press('Done');
+    // Done made the mode's edits the prefab, as one step of the document.
+    const edited = inner.at(-1) as MascotDocument;
+    expect(state.value.document.prefabs?.catEar).toEqual({
+      description: edited.meta.description,
+      params: edited.params,
+      root: edited.root,
+    });
+    expect(state.value.undoLabel).toBe('Set prefabs.catEar');
     await duplicate('ear-left', 'ear-right');
     await select('head');
     await add('type:Sphere');
@@ -621,6 +684,6 @@ describe('rebuilding the reference mascots', () => {
     await gaze(miso.constraints?.[0] as ConstraintDocument);
 
     await expectRebuilt(miso);
-    await undoAndRedo(miso);
+    await undoAndRedo(recording, 'quadruped');
   });
 });
