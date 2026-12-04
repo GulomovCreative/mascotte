@@ -598,7 +598,7 @@ describe('Player', () => {
     expect(() => player.exportFrame({ format: 'svg' })).toThrow();
   });
 
-  it('exports a sequence with a poke, made on the first frame at or after its time', async () => {
+  it('exports a sequence with a poke, made before the step from the last frame at or before its time', async () => {
     const { canvas } = fakeCanvas();
     const { ticker } = manualTicker();
     const player = new Player(canvas, JSON.stringify(gloopDocument), {
@@ -620,6 +620,10 @@ describe('Player', () => {
     const early = await play([{ at: 0, input: 'poke' }]);
     expect(early.slice(0, 2)).toEqual(still.slice(0, 2));
     expect(early[2]).not.toBe(still[2]);
+    // Between frames, as the page's player: a poke at 0.25 s is made before the step to 0.3 s.
+    const between = await play([{ at: 0.25, input: 'poke' }]);
+    expect(between).toEqual(await play([{ at: 0.2, input: 'poke' }]));
+    expect(between).not.toEqual(late);
     player.destroy();
   });
 
@@ -651,14 +655,44 @@ describe('Player', () => {
     ).toEqual(still);
     // PNG would fail to draw here: these fail first.
     const refuse = (change: InputChange, message: RegExp) =>
-      expect(player.exportFrames({ duration: 0.5, inputs: [change] })).rejects.toThrow(message);
+      expect(player.exportFrames({ duration: 0.5, fps: 10, inputs: [change] })).rejects.toThrow(
+        message,
+      );
     await refuse({ at: 0, input: 'wave' }, /no input "wave" \(inputs: hover, poke, level\)/);
     await refuse({ at: 0, input: 'hover', value: 1 }, /a bool takes a boolean, got 1/);
     await refuse({ at: 0, input: 'level', value: Number.NaN }, /a number takes a finite number/);
     await refuse({ at: 0, input: 'poke', value: true }, /a trigger takes no value/);
-    await refuse({ at: -1, input: 'poke' }, /at must be a time from 0 to the duration 0.5/);
-    await refuse({ at: Number.NaN, input: 'poke' }, /at must be/);
-    await refuse({ at: 0.6, input: 'poke' }, /at must be/);
+    const late = /at must be a time from 0 to before the last frame at 0.4 s/;
+    await refuse({ at: -1, input: 'poke' }, late);
+    await refuse({ at: Number.NaN, input: 'poke' }, late);
+    await refuse({ at: 0.6, input: 'poke' }, late);
+    // Frames are at 0 to 0.4 s: a change at or after the last could never show.
+    await refuse({ at: 0.5, input: 'poke' }, late);
+    await refuse({ at: 0.45, input: 'poke' }, late);
+    await refuse({ at: 0.4, input: 'poke' }, late);
+    expect(await play([{ at: 0.39, input: 'poke' }])).toHaveLength(5);
+    await expect(
+      player.exportFrames({ duration: 0.01, inputs: [{ at: 0, input: 'poke' }] }),
+    ).rejects.toThrow(/a sequence of one frame shows no change/);
+    player.destroy();
+  });
+
+  it('exports with inputs at their defaults, whatever the page has set', async () => {
+    const { canvas } = fakeCanvas();
+    const { ticker, step } = manualTicker();
+    const player = new Player(canvas, json(), { renderer: 'canvas', ticker });
+    const fresh = new Player(fakeCanvas().canvas, json(), { renderer: 'canvas', ticker });
+    const play = async (from: Player) =>
+      Promise.all(
+        (await from.exportFrames({ format: 'svg', duration: 0.5, fps: 10 })).map((blob) =>
+          blob.text(),
+        ),
+      );
+    player.inputs.set('hover', true);
+    step(0.5);
+    expect(await play(player)).toEqual(await play(fresh));
+    expect(player.inputs.get('hover')).toBe(true);
+    fresh.destroy();
     player.destroy();
   });
 });
