@@ -20,12 +20,13 @@ const UTF8 = 0x0800;
 
 /**
  * A ZIP archive of `files`, stored without compression (frames are PNG, compressed already, or
- * small SVG). Names are paths inside the archive. At most 65 535 files under 4 GiB in all: no
- * ZIP64.
+ * small SVG). Names are paths inside the archive, each at most 65 535 bytes as UTF-8. At most
+ * 65 534 files, their entries (headers and data) under 4 GiB in all: no ZIP64, whose markers
+ * these limits keep clear of.
  */
 export async function zip(files: readonly { name: string; blob: Blob }[]): Promise<Blob> {
-  if (files.length > 0xffff)
-    throw new RangeError(`A ZIP holds at most 65535 files, not ${files.length}.`);
+  if (files.length >= 0xffff)
+    throw new RangeError(`A ZIP holds at most 65534 files, not ${files.length}.`);
   const encoder = new TextEncoder();
   const parts: BlobPart[] = [];
   const central: BlobPart[] = [];
@@ -33,6 +34,8 @@ export async function zip(files: readonly { name: string; blob: Blob }[]): Promi
   for (const file of files) {
     const data = new Uint8Array(await file.blob.arrayBuffer());
     const name = encoder.encode(file.name);
+    if (name.length > 0xffff)
+      throw new RangeError(`A ZIP name is at most 65535 bytes, not ${name.length}.`);
     const crc = crc32(data);
     const local = new DataView(new ArrayBuffer(30));
     local.setUint32(0, 0x04034b50, true);
@@ -63,7 +66,7 @@ export async function zip(files: readonly { name: string; blob: Blob }[]): Promi
     parts.push(local, name, data);
     central.push(entry, name);
     offset += 30 + name.length + data.length;
-    if (offset > 0xffffffff) throw new RangeError('A ZIP without ZIP64 holds at most 4 GiB.');
+    if (offset >= 0xffffffff) throw new RangeError('A ZIP without ZIP64 holds under 4 GiB.');
   }
   const size = central.reduce((sum, part) => sum + (part as ArrayBufferView).byteLength, 0);
   const end = new DataView(new ArrayBuffer(22));
