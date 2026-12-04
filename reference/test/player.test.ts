@@ -2,7 +2,7 @@ import { type Node, Ticker } from '@mascotte/engine';
 import { DocumentError } from '@mascotte/format';
 import { type InputChange, Player, type PlayerCanvas } from '@mascotte/player';
 import { createCanvas } from '@napi-rs/canvas';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { gloopDocument, pip, pipDocument } from '../src/index.ts';
 
 /** A canvas laid out at `cssWidth`×`cssHeight` CSS pixels, drawn by @napi-rs/canvas. */
@@ -200,6 +200,12 @@ describe('Player', () => {
     expect(player.machines[0]?.state).toBe('happy');
     const running = player.document;
     expect(() => player.load('{"format": "mascotte", "version": 1}')).toThrow(DocumentError);
+    expect(player.document).toBe(running);
+    // One that fails to draw leaves the running one too.
+    vi.spyOn(player, 'render').mockImplementationOnce(() => {
+      throw new Error('lost');
+    });
+    expect(() => player.load(json())).toThrow('lost');
     expect(player.document).toBe(running);
     player.destroy();
   });
@@ -670,7 +676,8 @@ describe('Player', () => {
     await refuse({ at: 0.5, input: 'poke' }, late);
     await refuse({ at: 0.45, input: 'poke' }, late);
     await refuse({ at: 0.4, input: 'poke' }, late);
-    // On the frame before the last, a poke is made but the hop it starts would show after the last.
+    // On the frame before the last a change is not refused. That is all this proves: no reference
+    // input shows on the next frame, as each acts through a transition, which shows a frame later.
     expect(await play([{ at: 0.39, input: 'poke' }])).toEqual(still);
     await expect(
       player.exportFrames({ duration: 0.01, inputs: [{ at: 0, input: 'poke' }] }),
