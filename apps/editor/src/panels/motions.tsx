@@ -121,7 +121,9 @@ export function NumberField(props: {
   value: unknown;
   placeholder?: string;
   optional?: boolean;
-  /** The least value the field offers (it still refuses through `onValue`). */
+  /**
+   * The spinner's lower bound only: a lesser value still reaches `onValue`, which must refuse it.
+   */
   min?: number;
   /** What values the field takes, shown on hover. */
   title?: string;

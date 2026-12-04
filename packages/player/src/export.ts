@@ -215,8 +215,8 @@ export async function exportFrame(
  * next frame is the first that can show it, and a machine transition it starts shows a frame
  * later (machines step after their layers). A change at or after the last frame is refused, as no
  * frame can show it; one on the frame before the last shows only what it changes at once (a
- * transition it starts does not). Every change is checked before a frame is drawn. A frame that fails to be made (a lost WebGL context,
- * a PNG not encoded) is an error that names it.
+ * transition it starts does not). Every change is checked before a frame is drawn. A frame that
+ * fails to be made (a lost WebGL context, a PNG not encoded) is an error that names it.
  */
 export async function exportFrames(
   document: MascotDocument,
