@@ -5,9 +5,9 @@ import type { Scene } from '../scene/scene.ts';
 import { DepthSorter } from './depth-sort.ts';
 import { decalAnchor } from './gl/collect.ts';
 
-/** What the debug view shows (the editor's viewport and the playground draw it). */
+/** What the debug view shows. */
 export interface DebugView {
-  /** The selected node's axes and pivot. */
+  /** The axes and pivot of `OverlayScene.selected`. */
   readonly axes: boolean;
   /** The rig's bones and its slots. */
   readonly bones: boolean;
@@ -15,7 +15,7 @@ export interface DebugView {
   readonly sort: boolean;
   /** A line from each decal to its anchor. */
   readonly anchors: boolean;
-  /** The document's frame (when looking through its camera). */
+  /** The frame `OverlayScene.view` gives, if any. */
   readonly frame: boolean;
 }
 
@@ -25,11 +25,11 @@ export interface OverlayScene {
   readonly camera: Camera;
   /** The rig whose bones are drawn; `null` for a scene without one. */
   readonly rig: Rig | null;
-  /** The built node of the selected document node (an instance's or a solid's own node). */
+  /** The node whose axes are drawn; `null` for none. */
   readonly selected: Node | null;
-  /** CSS pixels per frame unit (1 for the orbit; the document's frame fitted, for its camera). */
+  /** CSS pixels per frame unit: how much larger than the frame the overlay is drawn. */
   readonly scale: number;
-  /** The document's frame, drawn when looking through its camera; else `null`. */
+  /** A frame to outline (dashed, centered), such as a document's view; else `null`. */
   readonly view: { readonly width: number; readonly height: number } | null;
 }
 

@@ -108,8 +108,8 @@ the player reads it as is, and nothing the editor stores is needed to play it.
   orbit is the engine's too (`orbitFrom`, `applyOrbit`, `turnOrbit`, `panOrbit`, `zoomOrbit`), as
   the playground shares both.
 - **Engine work**: node bounds in world and screen space (for framing the selection, not yet
-  scheduled), and the debug view's data (sort points and runs, decal anchors), exposed by the
-  engine so the overlay does not reach into the depth sorter's internals.
+  scheduled). The debug view's data (sort points, decal anchors) and its drawing are the
+  engine's.
 
 ### 3.4. Panels
 
