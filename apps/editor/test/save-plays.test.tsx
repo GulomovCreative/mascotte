@@ -1,4 +1,5 @@
-import type { MascotDocument } from '@mascotte/format';
+import type { MascotDocument, NodeDocument } from '@mascotte/format';
+import { euler, quat } from '@mascotte/math';
 import { Player } from '@mascotte/player';
 import { render } from 'preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -178,7 +179,19 @@ describe('a reference mascot changed and saved', () => {
       await expect.poll(() => blobs.length).toBe(1);
       const text = await blobs[0]?.text();
       if (text === undefined) throw new Error('nothing saved');
-      expect(readDocumentText(text)).toEqual(changed);
+      const read = readDocumentText(text);
+      expect(read).toEqual(changed);
+      // It holds what was typed: the background, the tilt (15° about z) and the duration.
+      expect(read.view.background).toBe('#ffe0f0');
+      const find = (each: NodeDocument): NodeDocument | undefined =>
+        each.id === node ? each : (each.children ?? []).map(find).find(Boolean);
+      const turn = find(read.root)?.props?.rotation as Parameters<typeof quat.toEuler>[1];
+      expect((quat.toEuler(euler.create(), turn, 'XYZ').z * 180) / Math.PI).toBeCloseTo(15, 6);
+      const [from, to] = poke.split(' → ');
+      const transition = read.machines?.[0]?.transitions?.find(
+        (each) => each.from === from && each.to === to,
+      );
+      expect(transition?.duration).toBe(0.4);
 
       // The preview, paused and made anew at its start (the drag turn on and off again, so its
       // options are a page's defaults), shows the frame the saved file starts at.
@@ -192,17 +205,19 @@ describe('a reference mascot changed and saved', () => {
       if (!shown) throw new Error('no player');
       expect(shown.playing).toBe(false);
       const saved = playerOf(text);
-      // Without the tilt, and without the slower transition: each change shows on its own.
+      // Without the background, the tilt, or the slower transition: each change shows on its own.
+      const opened = playerOf(steps[0]);
       const untilted = playerOf(steps[1]);
       const unslowed = playerOf(steps[2]);
       expect(await svg(saved)).toBe(await svg(shown));
+      expect(await svg(opened)).not.toBe(await svg(untilted));
       expect(await svg(untilted)).not.toBe(await svg(shown));
       // Stepped alike through a poke, the preview plays as the saved file does, the slower
       // transition with it.
       const played = await poked(shown);
       expect(await poked(saved)).toEqual(played);
       expect(await poked(unslowed)).not.toEqual(played);
-      for (const each of [saved, untilted, unslowed]) each.destroy();
+      for (const each of [saved, opened, untilted, unslowed]) each.destroy();
     },
   );
 });
