@@ -502,6 +502,8 @@ Status: **in progress** · [milestone](https://github.com/GulomovCreative/mascot
 
 **Done when** the reference mascots can be rebuilt in the editor and play in the player as the originals do (EDITOR.md, section 1). The editor is published with the project site (#48).
 
+The editor half is met and kept by acceptance tests that drive the panels as an author does: `apps/editor/test/rebuild.test.tsx` rebuilds Gloop and Miso from a new document, `rebuild-pip.test.tsx` rebuilds Pip's animation on its tree, and `save-plays.test.tsx` opens, changes and saves each reference mascot; each checks every undo and redo step. What is left is publishing the editor with the site (#48).
+
 ## 10. Open questions
 
 - Is perspective needed as the main mode, or is orthographic with weak perspective enough?
