@@ -30,6 +30,7 @@ afterEach(() => {
     host.remove();
     host = null;
   }
+  recording = false;
   autoKey.value = false;
   previewing.value = null;
   bottomTab.value = 'Timeline';
@@ -38,10 +39,29 @@ afterEach(() => {
   openDocument(newDocument('blob'), null);
 });
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+/**
+ * The document after each change the test makes, copied as it was then: undo and redo must give
+ * back each one, step by step. Recorded only while `recording`.
+ */
+const steps: MascotDocument[] = [];
+let recording = false;
+let last: MascotDocument | null = null;
+
+/** Lets Preact render what the last action did, and records the document if it changed. */
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const current = state.value.document;
+  if (recording && current !== last) {
+    last = current;
+    steps.push(structuredClone(current));
+  }
+}
 
 async function mount(document: MascotDocument): Promise<void> {
   openDocument(document, null);
+  steps.length = 0;
+  last = null;
+  recording = true;
   host = window.document.createElement('div');
   host.style.cssText = 'width: 1200px; height: 800px';
   window.document.body.append(host);
@@ -164,7 +184,7 @@ async function keyThrough(property: string, value: unknown): Promise<void> {
 async function makeClip(name: string, original: Clip, slots: Record<string, string>) {
   await change('New motion kind', 'clip');
   await addNamed('New clip', name);
-  await change('Duration', String(original.duration));
+  await change('Duration', String(original.duration), '.clip-editor');
   await change('Loop', original.loop);
   await click('Auto-key');
   for (const track of original.tracks) {
@@ -239,7 +259,9 @@ async function makeMachine(original: MachineDocument): Promise<void> {
     await press('Add transition');
     await change('From', transition.from);
     await change('To', transition.to);
-    if (transition.duration != null) await change('Duration', String(transition.duration));
+    if (transition.duration != null) {
+      await change('Duration', String(transition.duration), '.transition-form');
+    }
     if (transition.exitTime != null) await change('Exit time', String(transition.exitTime));
     // A new transition starts with a condition on the first input.
     const conditions = transition.conditions ?? [];
@@ -300,8 +322,10 @@ function pipTree(): MascotDocument {
 }
 
 /**
- * Two seconds of `document`'s frames as SVG, from a player: hovered at 0.3 s, poked at 0.9 s,
- * left at 1.5 s, so each emotion and each transition shows.
+ * Two seconds of a player's frames as SVG: hovered at 0.3 s, poked at 0.9 s, left at 1.5 s, so
+ * calm, happy and surprised show, with the transitions into them. Not every part of the animation
+ * shows in them: the gaze (weight 0, no point to look at) draws nothing, and surprised's exit into
+ * happy is not taken; those are checked by the documents' machines and constraints being Pip's.
  */
 async function frames(player: Player): Promise<string[]> {
   const blobs = await player.exportFrames({
@@ -336,8 +360,7 @@ async function expectPlaysAsPip(): Promise<void> {
 describe("Pip's animation rebuilt in the editor", () => {
   it('makes its clips, behaviors, layers, machine, gaze and springs, plays as Pip, and undoes and redoes them', async () => {
     const pip = readDocument(pipDocument());
-    const start = pipTree();
-    await mount(start);
+    await mount(pipTree());
     expect(state.value.issues).toEqual([]);
     const motions = pip.motions ?? {};
     const slots = pip.rig?.slots ?? {};
@@ -381,19 +404,24 @@ describe("Pip's animation rebuilt in the editor", () => {
     expect(state.value.issues).toEqual([]);
     expectClose(state.value.document, pip, 'document');
     await expectPlaysAsPip();
-    const rebuilt = state.value.document;
 
-    // Every change undone, step by step, back to the tree; and redone to the end.
-    let steps = 0;
-    while (!button('Undo').disabled) {
+    // Every change undone, one step each, back through each document the test saw to the tree;
+    // and redone to the end the same way.
+    recording = false;
+    expect(steps.length).toBeGreaterThan(100);
+    for (let i = steps.length - 2; i >= 0; i--) {
+      expect(button('Undo').disabled, `undo to step ${i}`).toBe(false);
       await press('Undo');
-      steps++;
+      expect(state.value.document, `undone to step ${i}`).toEqual(steps[i]);
     }
-    expect(steps).toBeGreaterThan(100);
-    expect(state.value.document).toEqual(start);
-    for (let i = 0; i < steps; i++) await press('Redo');
+    expect(button('Undo').disabled).toBe(true);
+    expect(state.value.document).toEqual(pipTree());
+    for (let i = 1; i < steps.length; i++) {
+      expect(button('Redo').disabled, `redo to step ${i}`).toBe(false);
+      await press('Redo');
+      expect(state.value.document, `redone to step ${i}`).toEqual(steps[i]);
+    }
     expect(button('Redo').disabled).toBe(true);
-    expect(state.value.document).toEqual(rebuilt);
     expect(state.value.issues).toEqual([]);
     expectClose(state.value.document, pip, 'document redone');
     await expectPlaysAsPip();
