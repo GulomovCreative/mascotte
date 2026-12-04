@@ -234,12 +234,23 @@ the player reads it as is, and nothing the editor stores is needed to play it.
 - **Export**: PNG, SVG and frame sequences (`exportFrame`, `exportFrames`). Sequences play from
   the document's start with default inputs; exporting a reaction (a poke, hovering) needs inputs
   in the export options (player work in that task).
+- **In the editor** (the Preview tab): a canvas with a `Player` of the document, made once the
+  document is valid and loaded again after each valid change with the editor's palette and
+  parameter values; while the document has issues it plays the last valid one and the panel says
+  so, and what the player throws or reports is shown in the panel. Its options: the pointer's
+  hover, press and drag (the machines' bool inputs) and click (a trigger), a gaze (a named `aim`
+  or `lookAt` that runs, with no goal node) and a drag turn; changing one makes the player anew.
+  Play and Pause, and the inputs driven as in the machines' preview. Export: a pixel ratio, the
+  frame as `<name>.png` or `<name>.svg`, and a sequence (PNG or SVG, its duration and frame rate,
+  and input changes, each an input, a time and a bool's or a number's value) as
+  `<name>-frames.zip` of `frame-000.png`…, stored uncompressed. `<name>` is the open file's name
+  without `.json`, else the mascot's name, else `mascot`. The player is destroyed when the tab
+  closes.
 
 ### 3.9. User interface
 
 - **Layout**: the viewport in the middle, the tree on the left, the inspector on the right, the
-  timeline, the state machine editor and the constraints in tabs at the bottom, the preview in a
-  panel or a window.
+  timeline, the state machine editor, the constraints and the preview in tabs at the bottom.
 - **UI library**: Preact with signals: small, JSX, and signals fit a store that commands change.
 - **Keys**: undo and redo, delete, duplicate, gizmo modes, play and pause, frame the selection.
 
