@@ -115,8 +115,8 @@ export function download(blob: Blob, name: string): void {
   link.href = url;
   link.download = name;
   link.click();
-  // Some browsers drop a download whose URL goes at once.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // Some browsers drop a download whose URL goes too soon, and a large frame ZIP takes a while.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /**
