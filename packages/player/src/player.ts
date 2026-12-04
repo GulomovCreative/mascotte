@@ -243,6 +243,14 @@ export class Player {
     return this.#running.scene;
   }
 
+  /**
+   * The running document's camera. A page may move it (orbit, zoom) and the next frame shows it;
+   * `load` builds a new one from the new document.
+   */
+  get camera(): Camera {
+    return this.#running.camera;
+  }
+
   /** The document's state machines, in its order. */
   get machines(): readonly StateMachine[] {
     return this.#running.machines;
