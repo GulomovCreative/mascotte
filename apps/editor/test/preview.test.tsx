@@ -62,6 +62,33 @@ async function press(text: string): Promise<void> {
   await settle();
 }
 
+/** Dispatches a pointer event on the preview's canvas, `dx` right of a point over the body. */
+function pointer(type: string, dx = 0): void {
+  const canvas = document.querySelector('.preview-stage canvas') as HTMLCanvasElement;
+  const box = canvas.getBoundingClientRect();
+  canvas.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      pointerId: 1,
+      button: 0,
+      clientX: box.left + box.width / 2 + dx,
+      // Below the center: Miso's center is at the edge of her body.
+      clientY: box.top + box.height * 0.6,
+    }),
+  );
+}
+
+/** Scrolls the preview's canvas into view: the player does not tick offscreen. */
+const onScreen = () => document.querySelector('.preview-stage canvas')?.scrollIntoView();
+
+/** Picks `name` in the select `label` though it does not offer it, as a stale name stays. */
+async function pickStale(label: string, name: string): Promise<void> {
+  control<HTMLSelectElement>(label).append(new Option(name, name));
+  await change(label, name);
+}
+
+const issuesText = () => document.querySelector('.preview .document-issues')?.textContent ?? null;
+
 function player() {
   const made = previewPlayer.value;
   if (!made) throw new Error('no player');
@@ -112,6 +139,22 @@ describe('preview', () => {
     const svg = async (of: Player) => (await of.exportFrame({ format: 'svg' })).text();
     expect(await svg(made)).toBe(await svg(alone));
     alone.destroy();
+    // The pointer drives the inputs the options name: hovered on a frame, clicked at once.
+    await press('Play');
+    onScreen();
+    const fire = vi.spyOn(made.inputs, 'fire');
+    pointer('pointermove');
+    if (hover) await expect.poll(() => made.inputs.get(hover)).toBe(true);
+    pointer('pointerdown');
+    pointer('pointerup');
+    expect(fire).toHaveBeenCalledWith(click);
+    // Paused, nothing but a drag's turn moves the mascot, and that at once.
+    await press('Pause');
+    const still = await svg(made);
+    pointer('pointerdown');
+    pointer('pointermove', 60);
+    expect(await svg(made)).not.toBe(still);
+    pointer('pointerup', 60);
   });
 
   it('destroys the player when the tab closes', async () => {
@@ -159,9 +202,43 @@ describe('preview', () => {
     const gaze = control<HTMLSelectElement>('Gaze');
     expect(gaze.value).toBe('gaze');
     expect([...gaze.options].map((option) => option.value)).toEqual(['', 'gaze', 'look']);
+    // Made anew with options the change does not fit, it plays the version that loaded.
+    await change('Click', 'poke');
+    expect(player()).not.toBe(made);
+    expect(player().document.constraints?.[0]?.name).toBe('gaze');
+    expect(issuesText()).toMatch(/^The preview shows an earlier version: .*"gaze"/);
     await change('Gaze', '');
     expect(document.querySelector('.preview .document-issues')).toBeNull();
     expect(player().document.constraints?.[0]?.name).toBe('look');
+  });
+
+  it('stays paused through options it could not be made with', async () => {
+    await mount(readDocument(gloopDocument));
+    await press('Pause');
+    await pickStale('Click', 'nope');
+    expect(previewPlayer.value).toBeNull();
+    expect(issuesText()).toMatch(/no input "nope"/);
+    await change('Click', '');
+    expect(player().playing).toBe(false);
+    expect(document.querySelector('.preview .document-issues')).toBeNull();
+  });
+
+  it('says what paused the player until Play, through a failed and a new make', async () => {
+    await mount(readDocument(gloopDocument));
+    onScreen();
+    vi.spyOn(player().animator, 'update').mockImplementation(() => {
+      throw new Error('broken');
+    });
+    await expect.poll(issuesText).toBe('Preview paused: broken');
+    expect(player().playing).toBe(false);
+    await pickStale('Click', 'nope');
+    await change('Click', '');
+    // Made anew paused, as the error left it: the message still fits.
+    expect(player().playing).toBe(false);
+    expect(issuesText()).toBe('Preview paused: broken');
+    await press('Play');
+    expect(player().playing).toBe(true);
+    expect(document.querySelector('.preview .document-issues')).toBeNull();
   });
 
   it('loads each valid change into the same player, and keeps the last valid one', async () => {
@@ -238,7 +315,18 @@ describe('preview', () => {
     await change('Change 2 input', 'level');
     await change('Change 2 value', '0.5');
     await change('Change 2 at (s)', '0.2');
-    await change('Duration (s)', '0.5');
+    // Switched to another input, a change keeps the value it had: it is fitted on export.
+    await press('Add input change');
+    await press('Add input change');
+    await change('Change 3 input', 'hover');
+    control('Change 3 value').click();
+    await change('Change 3 input', 'poke');
+    await change('Change 3 at (s)', '0.3');
+    await change('Change 4 input', 'level');
+    await change('Change 4 value', '0.7');
+    await change('Change 4 input', 'hover');
+    await change('Change 4 at (s)', '0.4');
+    await change('Duration (s)', '1');
     await change('FPS', '10');
     await change('Sequence format', 'svg');
     const exported = vi.spyOn(player(), 'exportFrames');
@@ -246,23 +334,40 @@ describe('preview', () => {
     await press('Export frames');
     await expect.poll(() => click.mock.calls.length, { timeout: 10_000 }).toBe(1);
     expect(problem.value).toBeNull();
-    expect(exported.mock.calls[0]?.[0].inputs).toEqual([
-      { at: 0.1, input: 'hover', value: true },
-      { at: 0.2, input: 'level', value: 0.5 },
-    ]);
+    expect(exported.mock.calls[0]?.[0]).toEqual({
+      format: 'svg',
+      pixelRatio: 1,
+      duration: 1,
+      fps: 10,
+      inputs: [
+        { at: 0.1, input: 'hover', value: true },
+        { at: 0.2, input: 'level', value: 0.5 },
+        { at: 0.3, input: 'poke' },
+        { at: 0.4, input: 'hover', value: false },
+      ],
+    });
     expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('chick-frames.zip');
   });
 
   it('refuses a sequence of too many frames, and names exports mascot without a name', async () => {
     await mount(readDocument(gloopDocument));
-    await change('Duration (s)', '200');
+    const exported = vi.spyOn(player(), 'exportFrames').mockResolvedValue([]);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await change('FPS', '1');
+    await change('Duration (s)', '3601');
     await press('Export frames');
-    expect(problem.value).toMatch(/at most 3600 frames, not 6000/);
+    expect(problem.value).toMatch(/at most 3600 frames, not 3601/);
+    expect(exported).not.toHaveBeenCalled();
+    problem.value = null;
+    await change('Duration (s)', '3600');
+    await press('Export frames');
+    await expect.poll(() => click.mock.calls.length, { timeout: 10_000 }).toBe(1);
+    expect(problem.value).toBeNull();
+    expect(exported.mock.calls[0]?.[0]).toMatchObject({ duration: 3600, fps: 1 });
     editor.value.execute(setDocumentField(['meta', 'name'], ''));
     await settle();
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     await press('SVG frame');
-    await expect.poll(() => click.mock.calls.length, { timeout: 10_000 }).toBe(1);
-    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('mascot.svg');
+    await expect.poll(() => click.mock.calls.length, { timeout: 10_000 }).toBe(2);
+    expect((click.mock.contexts[1] as HTMLAnchorElement).download).toBe('mascot.svg');
   });
 });
