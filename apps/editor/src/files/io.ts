@@ -108,9 +108,9 @@ async function write(handle: FileHandle, document: MascotDocument): Promise<void
   }
 }
 
-/** Hands `document` to the browser as a download named `name`. */
-function download(document: MascotDocument, name: string): void {
-  const url = URL.createObjectURL(new Blob([documentText(document)], { type: 'application/json' }));
+/** Hands `blob` to the browser as a download named `name`. */
+export function download(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
   const link = globalThis.document.createElement('a');
   link.href = url;
   link.download = name;
@@ -144,6 +144,6 @@ export async function saveFile(
     await write(picked, document);
     return { name: picked.name, handle: picked };
   }
-  download(document, name);
+  download(new Blob([documentText(document)], { type: 'application/json' }), name);
   return { name, handle: null };
 }
