@@ -300,12 +300,20 @@ export class Player {
       palette = undefined;
     }
     const next = this.#start(read, params, palette);
+    const before = { running: this.#running, params: this.#params, palette: this.#palette };
     this.#params = params;
     this.#palette = palette;
     this.#running.pointer?.leave();
     this.#running = next;
     this.#invalidate();
-    this.render();
+    try {
+      this.render();
+    } catch (error) {
+      // Drawing failed: the running one stays, as when the document cannot be built.
+      ({ running: this.#running, params: this.#params, palette: this.#palette } = before);
+      this.#invalidate();
+      throw error;
+    }
   }
 
   /**
