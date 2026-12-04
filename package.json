@@ -9,7 +9,9 @@
   "scripts": {
     "dev": "pnpm --filter @mascotte/playground dev",
     "dev:editor": "pnpm --filter @mascotte/editor dev",
+    "dev:site": "pnpm --filter @mascotte/site dev",
     "build": "pnpm --filter \"./apps/*\" build",
+    "build:pages": "pnpm --filter @mascotte/site exec vite build --base /mascotte/ --outDir ../../dist-pages --emptyOutDir && pnpm --filter @mascotte/editor exec vite build --base /mascotte/editor/ --outDir ../../dist-pages/editor --emptyOutDir && pnpm --filter @mascotte/playground exec vite build --base /mascotte/playground/ --outDir ../../dist-pages/playground --emptyOutDir",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "biome check .",
     "format": "biome check --write .",
