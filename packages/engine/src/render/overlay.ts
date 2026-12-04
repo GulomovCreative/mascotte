@@ -1,14 +1,11 @@
-import {
-  type Camera,
-  createProjectedPoint,
-  DepthSorter,
-  decalAnchor,
-  type Node,
-  type Rig,
-  type Scene,
-} from '@mascotte/engine';
+import type { Rig } from '../rig/rig.ts';
+import { type Camera, createProjectedPoint } from '../scene/camera.ts';
+import type { Node } from '../scene/node.ts';
+import type { Scene } from '../scene/scene.ts';
+import { DepthSorter } from './depth-sort.ts';
+import { decalAnchor } from './gl/collect.ts';
 
-/** What the debug view shows. */
+/** What the debug view shows (the editor's viewport and the playground draw it). */
 export interface DebugView {
   /** The selected node's axes and pivot. */
   readonly axes: boolean;
@@ -26,7 +23,8 @@ export interface DebugView {
 export interface OverlayScene {
   readonly scene: Scene;
   readonly camera: Camera;
-  readonly rig: Rig;
+  /** The rig whose bones are drawn; `null` for a scene without one. */
+  readonly rig: Rig | null;
   /** The built node of the selected document node (an instance's or a solid's own node). */
   readonly selected: Node | null;
   /** CSS pixels per frame unit (1 for the orbit; the document's frame fitted, for its camera). */
@@ -202,6 +200,6 @@ export function drawOverlay(
     ctx.setLineDash([]);
   }
   if (view.sort || view.anchors) drawSort(ctx, camera, scene, view.sort, view.anchors);
-  if (view.bones) drawBones(ctx, camera, overlay.rig);
+  if (view.bones && overlay.rig) drawBones(ctx, camera, overlay.rig);
   if (view.axes && overlay.selected) drawAxes(ctx, camera, overlay.selected);
 }
