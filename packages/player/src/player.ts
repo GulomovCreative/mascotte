@@ -278,8 +278,8 @@ export class Player {
    * Swaps in another document without recreating the player: the canvas, renderer, loop and
    * pointer stay, and so does whether it plays. `params` replace the shape parameters from now
    * on (`{}` for the new document's defaults). A document that cannot be read or built, or does
-   * not fit the options, throws as in the constructor and the running one (and its
-   * parameters) stays. `palette` replaces the palette (`undefined` for the new document's first);
+   * not fit the options, or fails to draw, throws as in the constructor and the running one
+   * (its parameters, palette and inputs) stays as it was. `palette` replaces the palette (`undefined` for the new document's first);
    * left out, the current one stays where the new document has it, and the first is used where
    * it does not.
    */
@@ -303,17 +303,23 @@ export class Player {
     const before = { running: this.#running, params: this.#params, palette: this.#palette };
     this.#params = params;
     this.#palette = palette;
-    this.#running.pointer?.leave();
     this.#running = next;
     this.#invalidate();
     try {
       this.render();
     } catch (error) {
-      // Drawing failed: the running one stays, as when the document cannot be built.
+      // Drawing failed: the running one stays, as when the document cannot be built, redrawn to
+      // undo the fit to the new one's frame.
       ({ running: this.#running, params: this.#params, palette: this.#palette } = before);
       this.#invalidate();
+      try {
+        this.render();
+      } catch (again) {
+        this.#fail(again);
+      }
       throw error;
     }
+    before.running.pointer?.leave();
   }
 
   /**

@@ -475,8 +475,8 @@ describe('Player', () => {
     big.destroy();
   });
 
-  it('switches palettes on the fly and keeps the palette across a swap', () => {
-    const { canvas, pixel } = fakeCanvas();
+  it('switches palettes on the fly and keeps the palette across a swap', async () => {
+    const { canvas, pixel, pointer } = fakeCanvas();
     const { ticker, step } = manualTicker();
     const day = pipDocument();
     // A sphere in front of everything, colored by role, fills the frame.
@@ -503,6 +503,7 @@ describe('Player', () => {
       renderer: 'canvas',
       ticker,
       palette: 'night',
+      pointer: { hover: 'hover' },
     });
     expect(pixel(5, 5)).toEqual([0, 0, 0, 255]);
     expect(player.palettes).toEqual(['day', 'night']);
@@ -546,6 +547,30 @@ describe('Player', () => {
     expect([player.scene.root.scale.x, player.palette]).toEqual([2, 'day']);
     player.load(JSON.stringify(sized), { palette: undefined });
     expect(player.palette).toBe('day');
+    // A load that fails to draw leaves the palette, params, document and inputs as they were.
+    pointer('pointermove', 120, 120);
+    step(0.2);
+    expect(player.inputs.get('hover')).toBe(true);
+    const sequence = async () =>
+      Promise.all(
+        (await player.exportFrames({ format: 'svg', duration: 0.1, fps: 10 })).map((blob) =>
+          blob.text(),
+        ),
+      );
+    const before = await sequence();
+    const running = player.document;
+    vi.spyOn(player, 'render').mockImplementationOnce(() => {
+      throw new Error('lost');
+    });
+    expect(() =>
+      player.load(JSON.stringify(sized), { params: { size: 0.5 }, palette: 'night' }),
+    ).toThrow('lost');
+    expect([player.palette, player.document, player.inputs.get('hover')]).toEqual([
+      'day',
+      running,
+      true,
+    ]);
+    expect(await sequence()).toEqual(before);
     player.destroy();
   });
 
