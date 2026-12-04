@@ -2,6 +2,7 @@ import {
   Animator,
   type Camera,
   CanvasRenderer,
+  type Inputs,
   Scene,
   SvgRenderer,
   WebGLRenderer,
@@ -22,6 +23,18 @@ export interface FramesOptions extends FrameOptions {
   readonly duration: number;
   /** Frames per second; 30 by default. */
   readonly fps?: number;
+  /** Changes of the document's inputs while it plays, in any order; none by default. */
+  readonly inputs?: readonly InputChange[];
+}
+
+/** An input of the document's machines changed while a sequence plays. */
+export interface InputChange {
+  /** When, in seconds from the start: it takes effect from the first frame at or after it. */
+  readonly at: number;
+  /** The input's name, one the document's machines declare. */
+  readonly input: string;
+  /** The value of a bool or number input; a trigger fires, and takes none. */
+  readonly value?: boolean | number;
 }
 
 /** What draws an exported frame. */
@@ -40,6 +53,46 @@ function check(name: string, value: number): number {
     throw new RangeError(`${name} must be a positive finite number, got ${value}.`);
   }
   return value;
+}
+
+/**
+ * `changes` checked against `inputs` and the sequence's `duration`, in order of time (equal times
+ * keep their order), each with the first frame at or after it. Throws a RangeError for a change
+ * out of the sequence, of an unknown input or with a value its input does not take.
+ */
+function scheduleOf(
+  inputs: Inputs,
+  changes: readonly InputChange[],
+  duration: number,
+  fps: number,
+) {
+  for (const { at, input, value } of changes) {
+    const type = inputs.typeOf(input);
+    if (type === undefined) {
+      const known = inputs.names.join(', ') || 'none';
+      throw new RangeError(`Input change: no input "${input}" (inputs: ${known}).`);
+    }
+    if (!(at >= 0 && at <= duration)) {
+      throw new RangeError(
+        `Input change "${input}": at must be a time from 0 to the duration ${duration}, got ${at}.`,
+      );
+    }
+    const fits =
+      type === 'trigger'
+        ? value === undefined
+        : type === 'bool'
+          ? typeof value === 'boolean'
+          : typeof value === 'number' && Number.isFinite(value);
+    if (!fits) {
+      const wanted = { trigger: 'no value', bool: 'a boolean', number: 'a finite number' }[type];
+      throw new RangeError(
+        `Input change "${input}" at ${at}: a ${type} takes ${wanted}, got ${String(value)}.`,
+      );
+    }
+  }
+  return [...changes]
+    .sort((a, b) => a.at - b.at)
+    .map((change) => ({ ...change, frame: Math.ceil(change.at * fps - 1e-6) }));
 }
 
 /** A canvas element of `width` × `height` pixels (a browser's: PNG export needs one). */
@@ -143,7 +196,10 @@ export async function exportFrame(
 /**
  * A sequence of frames of `document` from its start, `fps` a second for `duration` seconds, on a
  * mascot built apart (with `params` and `palette`), so nothing the page shows changes. Inputs
- * stay at their defaults: the sequence shows what the document plays with them.
+ * start at their defaults and change as `inputs` says: a change is made on the first frame at or
+ * after its time, before the step from it, as the page's player makes one between two frames (a
+ * transition it starts shows a frame later, as machines step after their layers). Every change
+ * is checked before a frame is drawn.
  */
 export async function exportFrames(
   document: MascotDocument,
@@ -152,17 +208,27 @@ export async function exportFrames(
   options: FramesOptions,
 ): Promise<Blob[]> {
   const fps = check('fps', options.fps ?? 30);
-  const count = Math.max(1, Math.round(check('duration', options.duration) * fps));
+  const duration = check('duration', options.duration);
+  const count = Math.max(1, Math.round(duration * fps));
   const built = buildDocument(document, build);
   const scene = new Scene(built.root);
   const animator = new Animator(scene, { rig: built.rig });
   built.animate(animator);
+  const { inputs } = animator;
+  const changes = scheduleOf(inputs, options.inputs ?? [], duration, fps);
   animator.evaluate();
   const maker = frameMaker(document, kind, options);
   const frames: Blob[] = [];
+  let next = 0;
   try {
     for (let i = 0; i < count; i++) {
-      if (i > 0) animator.update(1 / fps);
+      if (i > 0) {
+        for (let change = changes[next]; change && change.frame < i; change = changes[++next]) {
+          if (change.value === undefined) inputs.fire(change.input);
+          else inputs.set(change.input, change.value);
+        }
+        animator.update(1 / fps);
+      }
       frames.push(await maker.make(scene, built.camera));
     }
   } finally {

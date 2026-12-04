@@ -323,8 +323,9 @@ export class Player {
   /**
    * A sequence of frames of the running document from its start, `fps` a second (30 by default)
    * for `duration` seconds, for a video: PNG or SVG as `exportFrame` makes them. It plays a copy
-   * built with the player's parameters and palette, so the page's mascot does not change; inputs
-   * stay at their defaults.
+   * built with the player's parameters and palette, so the page's mascot does not change. Its
+   * inputs start at their defaults and change as `inputs` says (a poke, a hover), each checked
+   * before a frame is drawn.
    */
   exportFrames(options: FramesOptions): Promise<Blob[]> {
     this.#check();
