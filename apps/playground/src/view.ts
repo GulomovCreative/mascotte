@@ -468,6 +468,8 @@ function problemLine(): HTMLParagraphElement {
   return element('p', { className: 'hint problem', role: 'status' });
 }
 
+const LOST = 'The WebGL2 context is lost; waiting for it to come back.';
+
 /**
  * A scene the page poses and draws: time runs while animation is on; offscreen, no frames. A lost
  * WebGL2 context is said under the frame until it comes back.
@@ -498,9 +500,11 @@ export function mountScene(example: SceneExample, host: Host): () => void {
         built.pose(time);
         camera.apply();
         if (!draw(built.scene, built.camera, example) && draw.lost) {
-          parts.caption.textContent = 'The WebGL2 context is lost; waiting for it to come back.';
+          parts.caption.textContent = LOST;
           return;
         }
+        // The context came back: the hover caption takes the line again.
+        if (parts.caption.textContent === LOST) parts.caption.textContent = 'Hover over a shape.';
         debug.update(built);
         sync();
         host.frame();

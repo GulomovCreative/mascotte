@@ -15,18 +15,21 @@ export interface ParamControl {
  * The document's shape parameters as sliders. A missing bound is made from the default: the
  * lower one is the least of 0, the default and one below the upper bound; the upper one the
  * greatest of one above the lower bound and twice the default's size. A positive default
- * without a lower bound never reaches 0 (a size of 0 is seldom valid): it stops a step above.
+ * without a lower bound counts from 0 but never reaches it (a size of 0 is seldom valid): it
+ * stops a step above, whatever the upper bound.
  * Whole numbers over a range of 2 or more step by 1, others by a hundredth of the range; equal
  * bounds give a fixed slider.
  */
 export function paramControls(document: MascotDocument): ParamControl[] {
   return Object.entries(document.params ?? {}).map(([name, param]) => {
     const value = param.default;
-    let min = param.min ?? Math.min(0, value, (param.max ?? Number.POSITIVE_INFINITY) - 1);
+    const positive = param.min === undefined && value > 0;
+    let min =
+      param.min ?? (positive ? 0 : Math.min(0, value, (param.max ?? Number.POSITIVE_INFINITY) - 1));
     const max = param.max ?? Math.max(min + 1, Math.abs(value) * 2);
     const whole = [min, max, value].every(Number.isInteger) && max - min >= 2;
     const step = max > min ? (whole ? 1 : (max - min) / 100) : 1;
-    if (param.min === undefined && value > 0 && min === 0) min = Math.min(step, value);
+    if (positive) min = Math.min(step, value);
     return { name, min, max, step, value, description: param.description };
   });
 }

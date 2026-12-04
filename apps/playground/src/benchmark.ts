@@ -50,7 +50,9 @@ export function mountBenchmark(host: Host): () => void {
     const fps = value('fps at the mean');
     const bar = element('div', { className: 'budget-fill' });
     const shapes = element('p', { className: 'stat-line' });
+    // A rebuild's error and a lost context each have a line, so one does not hide the other.
     const problem = element('p', { className: 'hint problem', role: 'status' });
+    const lostLine = element('p', { className: 'hint problem', role: 'status' });
     const mascots = slider({
       label: 'Mascots',
       min: 1,
@@ -60,7 +62,7 @@ export function mountBenchmark(host: Host): () => void {
       format: (value) => String(value),
       onInput: (value) => rebuild(value),
     });
-    section(host.panel, 'Load', mascots.node, shapes, problem);
+    section(host.panel, 'Load', mascots.node, shapes, problem, lostLine);
     section(
       host.panel,
       'Frame time, CPU',
@@ -119,8 +121,10 @@ export function mountBenchmark(host: Host): () => void {
         const start = performance.now();
         shown.bench.pose(time);
         // At rest WebGL2 draws nothing, so there is nothing to measure.
-        if (draw(shown.scene, shown.bench.camera, FRAME)) times.add(performance.now() - start);
-        else if (draw.lost) problem.textContent = 'The WebGL2 context is lost: nothing is drawn.';
+        const drawn = draw(shown.scene, shown.bench.camera, FRAME);
+        if (drawn) times.add(performance.now() - start);
+        const lost = !drawn && draw.lost ? 'The WebGL2 context is lost: nothing is drawn.' : '';
+        if (lostLine.textContent !== lost) lostLine.textContent = lost;
         host.frame();
         const now = performance.now();
         if (now - updated < 250) return;

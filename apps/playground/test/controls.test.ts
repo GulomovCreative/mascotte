@@ -38,6 +38,7 @@ describe('controls generated from a document', () => {
         length: { default: 14 },
         width: { default: 12, min: 4 },
         dip: { default: -5, max: -5 },
+        bend: { default: 0.3, max: 0.5 },
       },
     };
     expect(paramControls(document)).toEqual([
@@ -46,6 +47,7 @@ describe('controls generated from a document', () => {
       { name: 'length', min: 1, max: 28, step: 1, value: 14, description: undefined },
       { name: 'width', min: 4, max: 24, step: 1, value: 12, description: undefined },
       { name: 'dip', min: -6, max: -5, step: 0.01, value: -5, description: undefined },
+      { name: 'bend', min: 0.005, max: 0.5, step: 0.005, value: 0.3, description: undefined },
     ]);
     expect(paramControls(pipDocument())).toEqual([]);
   });
