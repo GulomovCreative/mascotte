@@ -24,7 +24,8 @@ const UTF8 = 0x0800;
  * ZIP64.
  */
 export async function zip(files: readonly { name: string; blob: Blob }[]): Promise<Blob> {
-  if (files.length > 0xffff) throw new RangeError(`A ZIP holds at most 65535 files, not ${files.length}.`);
+  if (files.length > 0xffff)
+    throw new RangeError(`A ZIP holds at most 65535 files, not ${files.length}.`);
   const encoder = new TextEncoder();
   const parts: BlobPart[] = [];
   const central: BlobPart[] = [];

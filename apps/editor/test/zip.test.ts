@@ -43,7 +43,9 @@ describe('zip', () => {
     const read = entries(new Uint8Array(await archive.arrayBuffer()));
     expect(read.map((entry) => entry.name)).toEqual(files.map((file) => file.name));
     for (const [i, file] of files.entries()) {
-      expect([...(read[i]?.data ?? [])]).toEqual([...new Uint8Array(await file.blob.arrayBuffer())]);
+      expect([...(read[i]?.data ?? [])]).toEqual([
+        ...new Uint8Array(await file.blob.arrayBuffer()),
+      ]);
     }
   });
 });

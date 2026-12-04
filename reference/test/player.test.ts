@@ -1,6 +1,6 @@
 import { type Node, Ticker } from '@mascotte/engine';
 import { DocumentError } from '@mascotte/format';
-import { Player, type PlayerCanvas } from '@mascotte/player';
+import { type InputChange, Player, type PlayerCanvas } from '@mascotte/player';
 import { createCanvas } from '@napi-rs/canvas';
 import { describe, expect, it } from 'vitest';
 import { gloopDocument, pip, pipDocument } from '../src/index.ts';
@@ -596,5 +596,69 @@ describe('Player', () => {
     await expect(player.exportFrame()).rejects.toThrow(/PNG needs a browser canvas/);
     player.destroy();
     expect(() => player.exportFrame({ format: 'svg' })).toThrow();
+  });
+
+  it('exports a sequence with a poke, made on the first frame at or after its time', async () => {
+    const { canvas } = fakeCanvas();
+    const { ticker } = manualTicker();
+    const player = new Player(canvas, JSON.stringify(gloopDocument), {
+      renderer: 'canvas',
+      ticker,
+    });
+    const play = async (inputs: { at: number; input: string }[]) =>
+      Promise.all(
+        (await player.exportFrames({ format: 'svg', duration: 0.8, fps: 10, inputs })).map((blob) =>
+          blob.text(),
+        ),
+      );
+    const still = await play([]);
+    // 0.3 s is frame 3, though 0.3 × 10 is a little over 3. The poke is made before the step
+    // from frame 3, and the hop it starts shows from frame 5, as machines step after layers.
+    const late = await play([{ at: 0.3, input: 'poke' }]);
+    expect(late.slice(0, 5)).toEqual(still.slice(0, 5));
+    for (let i = 5; i < 8; i++) expect(late[i]).not.toBe(still[i]);
+    const early = await play([{ at: 0, input: 'poke' }]);
+    expect(early.slice(0, 2)).toEqual(still.slice(0, 2));
+    expect(early[2]).not.toBe(still[2]);
+    player.destroy();
+  });
+
+  it('sets inputs in a sequence in order of time, and refuses bad changes before drawing', async () => {
+    const { canvas } = fakeCanvas();
+    const { ticker } = manualTicker();
+    const document = JSON.parse(json());
+    document.machines[0].inputs.push({ name: 'level', type: 'number' });
+    const player = new Player(canvas, JSON.stringify(document), { renderer: 'canvas', ticker });
+    const play = async (inputs: InputChange[]) =>
+      Promise.all(
+        (await player.exportFrames({ format: 'svg', duration: 0.5, fps: 10, inputs })).map((blob) =>
+          blob.text(),
+        ),
+      );
+    const still = await play([]);
+    const hovered = await play([
+      { at: 0.1, input: 'hover', value: true },
+      { at: 0, input: 'level', value: 0.5 },
+    ]);
+    expect(hovered.slice(0, 3)).toEqual(still.slice(0, 3));
+    expect(hovered[3]).not.toBe(still[3]);
+    // Both apply before the same step, the later last, whatever the list's order.
+    expect(
+      await play([
+        { at: 0.02, input: 'hover', value: false },
+        { at: 0.01, input: 'hover', value: true },
+      ]),
+    ).toEqual(still);
+    // PNG would fail to draw here: these fail first.
+    const refuse = (change: InputChange, message: RegExp) =>
+      expect(player.exportFrames({ duration: 0.5, inputs: [change] })).rejects.toThrow(message);
+    await refuse({ at: 0, input: 'wave' }, /no input "wave" \(inputs: hover, poke, level\)/);
+    await refuse({ at: 0, input: 'hover', value: 1 }, /a bool takes a boolean, got 1/);
+    await refuse({ at: 0, input: 'level', value: Number.NaN }, /a number takes a finite number/);
+    await refuse({ at: 0, input: 'poke', value: true }, /a trigger takes no value/);
+    await refuse({ at: -1, input: 'poke' }, /at must be a time from 0 to the duration 0.5/);
+    await refuse({ at: Number.NaN, input: 'poke' }, /at must be/);
+    await refuse({ at: 0.6, input: 'poke' }, /at must be/);
+    player.destroy();
   });
 });

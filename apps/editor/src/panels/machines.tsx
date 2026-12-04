@@ -781,7 +781,11 @@ export function inputNamesOf(machines: readonly unknown[]): string[] {
  * `canFire`), a bool's checkbox, a number's field. It shows what the engine holds, rendering
  * again after each change.
  */
-export function InputControls(props: { inputs: Inputs; names: readonly string[]; canFire: boolean }) {
+export function InputControls(props: {
+  inputs: Inputs;
+  names: readonly string[];
+  canFire: boolean;
+}) {
   const { inputs } = props;
   const [, redraw] = useState(0);
   return (
