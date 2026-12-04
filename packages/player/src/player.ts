@@ -279,9 +279,10 @@ export class Player {
    * pointer stay, and so does whether it plays. `params` replace the shape parameters from now
    * on (`{}` for the new document's defaults). A document that cannot be read or built, or does
    * not fit the options, or fails to draw, throws as in the constructor and the running one
-   * (its parameters, palette and inputs) stays as it was. `palette` replaces the palette (`undefined` for the new document's first);
-   * left out, the current one stays where the new document has it, and the first is used where
-   * it does not.
+   * (its parameters, palette and inputs) stays as it was, drawn again; if that draw fails too,
+   * the player pauses and reports it through `onError`. `palette` replaces the palette
+   * (`undefined` for the new document's first); left out, the current one stays where the new
+   * document has it, and the first is used where it does not.
    */
   load(
     document: unknown,

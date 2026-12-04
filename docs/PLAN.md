@@ -359,7 +359,7 @@ Requirement check: by the end of stage 4 at least three mascots of different arc
   - `turn`: a drag anywhere on the canvas turns the mascot's root (`DragRotate`).
 
   A click while paused does not fire.
-- **Hot swap.** `load(json)` swaps the document in place: the canvas, renderer, loop and pointer stay, and so does whether it plays. A bad document, or one that does not fit the options, throws and the running one stays. `inputs`, `machines` and `constraints` belong to the running document, so the page reads them again after a swap.
+- **Hot swap.** `load(json)` swaps the document in place: the canvas, renderer, loop and pointer stay, and so does whether it plays. A bad document, one that does not fit the options, or one that fails to draw throws, and the running one stays with its parameters, palette and inputs; if it cannot be drawn again either, the player pauses and reports that through `onError`. `inputs`, `machines` and `constraints` belong to the running document, so the page reads them again after a swap.
 - **Cleanup.** `destroy()` removes its loop subscription, unbinds the pointer and frees the renderer; the canvas stays the page's. A constructor that fails leaves nothing bound.
 - The playground shows the three reference mascots through the player, from their JSON documents, with a button per palette for those that have several.
 
