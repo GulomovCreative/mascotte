@@ -248,7 +248,7 @@ function Export(props: { player: Player; names: readonly string[] }) {
         <button type="button" disabled={busy} onClick={frames}>
           Export frames
         </button>
-        {busy ? <span role="status">Exporting…</span> : null}
+        <span role="status">{busy ? 'Exporting…' : ''}</span>
       </div>
     </fieldset>
   );
@@ -268,8 +268,9 @@ export function Preview() {
   const { palette, params } = previewOf(document, preview);
   const paramsKey = JSON.stringify(params ?? {});
   const [options, setOptions] = useState(NO_OPTIONS);
-  // Why the player could not be made or loaded, and what it threw while playing (until Play).
+  // Why the player could not be made or loaded.
   const [error, setError] = useState<string | null>(null);
+  // What the player threw while playing, which paused it: shown until it plays again.
   const [paused, setPaused] = useState<string | null>(null);
   // Bumped after each try to make or load the player (its inputs are a new object) and when Play
   // or Pause is pressed (whether it plays changes), so what shows them renders again.
@@ -283,6 +284,8 @@ export function Preview() {
     palette: string | undefined;
     params: Record<string, number>;
   } | null>(null);
+  // Whether the player played when it was last made anew: kept while none could be made.
+  const playing = useRef(true);
   useLayoutEffect(() => {
     const source = valid ? { document, palette, params: params ?? {} } : last.current;
     const host = stage.current;
@@ -294,30 +297,43 @@ export function Preview() {
         if (!valid) return;
         now.load(source.document, { palette: source.palette, params: source.params });
       } else {
-        const autoplay = now?.playing ?? true;
+        if (now) playing.current = now.playing;
         now?.destroy();
         previewPlayer.value = null;
         // A destroyed WebGL renderer loses its canvas's context: each player has a canvas of its own.
         const canvas = window.document.createElement('canvas');
         host.replaceChildren(canvas);
         made.current = options;
-        previewPlayer.value = new Player(canvas, source.document, {
-          ...playerOptions(options),
-          ...(source.palette === undefined ? {} : { palette: source.palette }),
-          params: source.params,
-          autoplay,
-          onError: (thrown) => {
-            console.error(thrown);
-            setPaused(`Preview paused: ${messageOf(thrown)}`);
-          },
-        });
+        const make = (from: typeof source) =>
+          new Player(canvas, from.document, {
+            ...playerOptions(options),
+            ...(from.palette === undefined ? {} : { palette: from.palette }),
+            params: from.params,
+            autoplay: playing.current,
+            onError: (thrown) => {
+              console.error(thrown);
+              setPaused(`Preview paused: ${messageOf(thrown)}`);
+            },
+          });
+        if (playing.current) setPaused(null);
+        try {
+          previewPlayer.value = make(source);
+        } catch (thrown) {
+          // The options may still fit the document that loaded last: play it rather than none.
+          const loaded = last.current;
+          if (loaded && loaded.document !== source.document) previewPlayer.value = make(loaded);
+          throw thrown;
+        }
       }
       last.current = source;
       setError(null);
     } catch (thrown) {
       console.error(thrown);
+      // A player left is the one before: it was not loaded, or made again from the last that loaded.
       setError(
-        reload ? `The preview shows an earlier version: ${messageOf(thrown)}` : messageOf(thrown),
+        previewPlayer.peek()
+          ? `The preview shows an earlier version: ${messageOf(thrown)}`
+          : messageOf(thrown),
       );
     }
     redraw((n) => n + 1);
