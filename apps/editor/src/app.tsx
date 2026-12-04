@@ -5,13 +5,14 @@ import { Constraints } from './panels/constraints.tsx';
 import { DocumentPanel } from './panels/document-panel.tsx';
 import { Inspector } from './panels/inspector.tsx';
 import { Machines } from './panels/machines.tsx';
+import { Preview } from './panels/preview.tsx';
 import { SceneTree } from './panels/scene-tree.tsx';
 import { Timeline } from './panels/timeline.tsx';
 import { state } from './store.ts';
 import { Viewport } from './viewport/viewport.tsx';
 
 /** The tabs of the bottom panel. */
-export const BOTTOM_TABS = ['Timeline', 'State machines', 'Constraints'] as const;
+export const BOTTOM_TABS = ['Timeline', 'State machines', 'Constraints', 'Preview'] as const;
 export type BottomTab = (typeof BOTTOM_TABS)[number];
 
 /** The open tab of the bottom panel. */
@@ -31,9 +32,9 @@ function Panel(props: { title: string; area: string; children?: ComponentChildre
 const tabId = (tab: BottomTab) => `tab-${tab.toLowerCase().replace(/\s+/g, '-')}`;
 
 /**
- * The bottom panel: the timeline, the state machine editor and the constraints, in tabs. Only the
- * open tab is a tab stop; the arrow keys, Home and End move between tabs (the tabs pattern of
- * ARIA).
+ * The bottom panel: the timeline, the state machine editor, the constraints and the preview, in
+ * tabs. Only the open tab is a tab stop; the arrow keys, Home and End move between tabs (the tabs
+ * pattern of ARIA).
  */
 function BottomPanel() {
   const open = bottomTab.value;
@@ -87,8 +88,10 @@ function BottomPanel() {
           <Timeline />
         ) : open === 'State machines' ? (
           <Machines />
-        ) : (
+        ) : open === 'Constraints' ? (
           <Constraints />
+        ) : (
+          <Preview />
         )}
       </div>
     </section>
@@ -97,8 +100,8 @@ function BottomPanel() {
 
 /**
  * The editor: a menu bar, the viewport in the middle, the scene tree on the left, the inspector on
- * the right, the timeline, the state machine editor and the constraints in tabs at the bottom
- * (docs/EDITOR.md, 3.9; the preview comes with #97).
+ * the right, the timeline, the state machine editor, the constraints and the preview in tabs at
+ * the bottom (docs/EDITOR.md, 3.9).
  */
 export function App() {
   return (

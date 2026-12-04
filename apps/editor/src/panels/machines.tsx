@@ -763,13 +763,17 @@ function ActiveStates() {
   );
 }
 
-/** The names of the inputs the document's machines declare, each once, in their order. */
-export function inputNamesOf(machines: readonly unknown[]): string[] {
+/**
+ * The names of the inputs the document's machines declare (of `type` only, if given), each once,
+ * in their order.
+ */
+export function inputNamesOf(machines: readonly unknown[], type?: InputType): string[] {
   return [
     ...new Set(
       machines.filter(isObject).flatMap((machine) =>
         listOf<unknown>(machine.inputs)
           .filter(isObject)
+          .filter((input) => type === undefined || input.type === type)
           .map((input) => String(input.name)),
       ),
     ),

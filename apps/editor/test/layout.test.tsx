@@ -49,7 +49,7 @@ describe('editor layout', () => {
       expect(root.querySelector(`[aria-label="${label}"]`), label).not.toBeNull();
     }
     const tabs = [...root.querySelectorAll('[role=tab]')].map((tab) => tab.textContent);
-    expect(tabs).toEqual(['Timeline', 'State machines', 'Constraints']);
+    expect(tabs).toEqual(['Timeline', 'State machines', 'Constraints', 'Preview']);
   });
 
   it('switches the bottom tab', async () => {
@@ -64,10 +64,13 @@ describe('editor layout', () => {
     // Only the open tab is a tab stop; the arrow keys move between tabs, from the last to the first.
     expect(machines.tabIndex).toBe(0);
     machines.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    const [timeline, , constraints] = root.querySelectorAll<HTMLButtonElement>('[role=tab]');
+    const [timeline, , constraints, preview] =
+      root.querySelectorAll<HTMLButtonElement>('[role=tab]');
     await expect.poll(() => constraints?.getAttribute('aria-selected')).toBe('true');
     expect(machines.tabIndex).toBe(-1);
     constraints?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await expect.poll(() => preview?.getAttribute('aria-selected')).toBe('true');
+    preview?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     await expect.poll(() => timeline?.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(timeline);
   });

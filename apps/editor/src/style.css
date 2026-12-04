@@ -658,3 +658,26 @@ body {
 .machine-preview {
   margin: 0;
 }
+
+.preview {
+  display: flex;
+  gap: 12px;
+  height: 100%;
+}
+
+/* The canvas fills the panel's height; the player fits the document's frame into it. */
+.preview-stage {
+  flex: 0 0 40%;
+}
+
+.preview-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.preview-controls {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
