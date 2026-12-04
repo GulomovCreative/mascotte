@@ -1,4 +1,10 @@
-import { CONDITION_OPS, INPUT_NAME_PATTERN, INPUT_TYPES, type InputType } from '@mascotte/engine';
+import {
+  CONDITION_OPS,
+  INPUT_NAME_PATTERN,
+  INPUT_TYPES,
+  type Inputs,
+  type InputType,
+} from '@mascotte/engine';
 import type { MachineDocument, MascotDocument } from '@mascotte/format';
 import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
@@ -757,6 +763,78 @@ function ActiveStates() {
   );
 }
 
+/** The names of the inputs the document's machines declare, each once, in their order. */
+export function inputNamesOf(machines: readonly unknown[]): string[] {
+  return [
+    ...new Set(
+      machines.filter(isObject).flatMap((machine) =>
+        listOf<unknown>(machine.inputs)
+          .filter(isObject)
+          .map((input) => String(input.name)),
+      ),
+    ),
+  ];
+}
+
+/**
+ * A control for each of `names` that `inputs` holds: a trigger's button (disabled unless
+ * `canFire`), a bool's checkbox, a number's field. It shows what the engine holds, rendering
+ * again after each change.
+ */
+export function InputControls(props: { inputs: Inputs; names: readonly string[]; canFire: boolean }) {
+  const { inputs } = props;
+  const [, redraw] = useState(0);
+  return (
+    <div class="field-row">
+      {props.names.map((name) => {
+        const type = inputs.typeOf(name);
+        if (type === 'trigger') {
+          return (
+            <button
+              key={name}
+              type="button"
+              disabled={!props.canFire}
+              onClick={() => inputs.fire(name)}
+            >
+              {`Fire ${name}`}
+            </button>
+          );
+        }
+        if (type === 'bool') {
+          return (
+            <label key={name} class="check">
+              <input
+                type="checkbox"
+                aria-label={`Input ${name}`}
+                checked={inputs.get(name) === true}
+                onChange={(event) => {
+                  inputs.set(name, (event.currentTarget as HTMLInputElement).checked);
+                  redraw((n) => n + 1);
+                }}
+              />
+              {name}
+            </label>
+          );
+        }
+        if (type === 'number') {
+          return (
+            <NumberField
+              key={name}
+              label={`Input ${name}`}
+              value={inputs.get(name)}
+              onValue={(next) => {
+                if (next !== undefined) inputs.set(name, next);
+                redraw((n) => n + 1);
+              }}
+            />
+          );
+        }
+        return null;
+      })}
+    </div>
+  );
+}
+
 /**
  * The preview: the document's animator stepped every frame (its layers, machines, constraints and
  * springs), its machines' inputs driven here, and each machine's state. It stops, and the scene is
@@ -765,18 +843,6 @@ function ActiveStates() {
 function Preview(props: { machines: readonly unknown[] }) {
   const { scene, stale } = state.value;
   const on = previewing.value === editor.value;
-  // The inputs panel shows what the engine holds: it renders again after each change of one.
-  const [, redraw] = useState(0);
-  const inputs = scene && !stale ? scene.animator.inputs : null;
-  const names = [
-    ...new Set(
-      props.machines.filter(isObject).flatMap((machine) =>
-        listOf<unknown>(machine.inputs)
-          .filter(isObject)
-          .map((input) => String(input.name)),
-      ),
-    ),
-  ];
   return (
     <fieldset class="group machine-preview" aria-label="Preview">
       <legend>Try it</legend>
@@ -784,50 +850,13 @@ function Preview(props: { machines: readonly unknown[] }) {
         <PlayButton />
         <ActiveStates />
       </div>
-      <div class="field-row">
-        {inputs
-          ? names.map((name) => {
-              const type = inputs.typeOf(name);
-              if (type === 'trigger') {
-                return (
-                  <button key={name} type="button" disabled={!on} onClick={() => inputs.fire(name)}>
-                    {`Fire ${name}`}
-                  </button>
-                );
-              }
-              if (type === 'bool') {
-                return (
-                  <label key={name} class="check">
-                    <input
-                      type="checkbox"
-                      aria-label={`Input ${name}`}
-                      checked={inputs.get(name) === true}
-                      onChange={(event) => {
-                        inputs.set(name, (event.currentTarget as HTMLInputElement).checked);
-                        redraw((n) => n + 1);
-                      }}
-                    />
-                    {name}
-                  </label>
-                );
-              }
-              if (type === 'number') {
-                return (
-                  <NumberField
-                    key={name}
-                    label={`Input ${name}`}
-                    value={inputs.get(name)}
-                    onValue={(next) => {
-                      if (next !== undefined) inputs.set(name, next);
-                      redraw((n) => n + 1);
-                    }}
-                  />
-                );
-              }
-              return null;
-            })
-          : null}
-      </div>
+      {scene && !stale ? (
+        <InputControls
+          inputs={scene.animator.inputs}
+          names={inputNamesOf(props.machines)}
+          canFire={on}
+        />
+      ) : null}
     </fieldset>
   );
 }

@@ -488,7 +488,7 @@ function List(props: {
  * Whether a stored constraint can be a gaze: a named `aim` or `lookAt` that runs, with no goal
  * node (the gaze sets its point).
  */
-function isGaze(entry: unknown): entry is Entry & { name: string } {
+export function isGaze(entry: unknown): entry is Entry & { name: string } {
   return (
     isObject(entry) &&
     typeof entry.name === 'string' &&

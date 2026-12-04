@@ -110,7 +110,7 @@ export function clipOf(document: MascotDocument, name: string): Clip | undefined
  * `preview` without what `document` cannot show: a palette or parameter it lacks (or a value out
  * of its range), a solo motion that is not one of its clips.
  */
-function previewOf(document: MascotDocument, preview: Preview): Preview {
+export function previewOf(document: MascotDocument, preview: Preview): Preview {
   const palette =
     preview.palette !== undefined && Object.hasOwn(document.palettes ?? {}, preview.palette)
       ? preview.palette
