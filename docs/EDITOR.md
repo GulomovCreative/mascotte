@@ -65,7 +65,8 @@ the player reads it as is, and nothing the editor stores is needed to play it.
   fields). Issues are shown at their paths in the tree, the inspector and a problems list;
   the engine's animation problems come one at a time.
 - **An invalid document is still edited and saved.** The viewport keeps the last scene that
-  built and marks it stale; the preview waits for a valid document.
+  built and marks it stale; the preview plays the last valid document (and waits for one if there
+  has been none).
 - **State for the interface.** The model gives one immutable state (document, selection, issues,
   scene, whether it is stale, undo and redo), a new value after every change, for signals to watch.
 - **Live scene.** (For now every change rebuilds the scene; the live path below comes with the
@@ -228,24 +229,26 @@ the player reads it as is, and nothing the editor stores is needed to play it.
 
 - A **player panel**: the document in a `Player` as a page embeds it, swapped in place with
   `load` after each valid change; its pointer, gaze and turn options set in the panel (the player
-  is made anew when they change, as they are fixed when it is made; `turn` needs the `root`
-  slot's rotation un-animated). The palette and parameters follow the editor's; the inputs panel
+  is made anew when they change, as they are fixed when it is made; the drag `turn` turns the
+  `root` slot's node, else the tree's root, whose rotation must not be animated). The palette and parameters follow the editor's; the inputs panel
   drives it.
 - **Export**: PNG, SVG and frame sequences (`exportFrame`, `exportFrames`). Sequences play from
-  the document's start with default inputs; exporting a reaction (a poke, hovering) needs inputs
-  in the export options (player work in that task).
+  the document's start with default inputs, changed at the times `inputs` gives, so a reaction
+  (a poke, hovering) can be exported; a change at or after the last frame is refused, and a
+  transition it starts shows a frame after the next.
 - **In the editor** (the Preview tab): a canvas with a `Player` of the document, made once the
   document is valid and loaded again after each valid change with the editor's palette and
-  parameter values; while the document has issues it plays the last valid one and the panel says
-  so, and what the player throws or reports is shown in the panel. Its options: the pointer's
+  parameter values; while the document has issues, or a valid one fails to load, it plays the
+  last valid one and the panel says so, and what the player throws or reports is shown in the
+  panel (an error while it plays pauses it, and shows until Play). Its options: the pointer's
   hover, press and drag (the machines' bool inputs) and click (a trigger), a gaze (a named `aim`
-  or `lookAt` that runs, with no goal node) and a drag turn; changing one makes the player anew.
+  or `lookAt` that runs, with no goal node) and a drag turn; changing one makes the player anew, paused if it was.
   Play and Pause, and the inputs driven as in the machines' preview. Export: a pixel ratio, the
   frame as `<name>.png` or `<name>.svg`, and a sequence (PNG or SVG, its duration and frame rate,
-  and input changes, each an input, a time and a bool's or a number's value) as
-  `<name>-frames.zip` of `frame-000.png`…, stored uncompressed. `<name>` is the open file's name
+  at most 3600 frames, and input changes, each an input, a time and a bool's or a number's
+  value) as `<name>-frames.zip` of `frame-000.png`…, stored uncompressed. `<name>` is the open file's name
   without `.json`, else the mascot's name, else `mascot`. The player is destroyed when the tab
-  closes.
+  closes, and the panel starts afresh with another document or a prefab's mode.
 
 ### 3.9. User interface
 

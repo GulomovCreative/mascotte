@@ -121,17 +121,22 @@ export function NumberField(props: {
   value: unknown;
   placeholder?: string;
   optional?: boolean;
+  /** The least value the field offers (it still refuses through `onValue`). */
+  min?: number;
+  /** What values the field takes, shown on hover. */
+  title?: string;
   /** Takes the number; `false` refuses it, and the stored value shows again. */
   // biome-ignore lint/suspicious/noConfusingVoidType: setters that return nothing take it too.
   onValue(next: number | undefined): boolean | void;
 }) {
   const value = typeof props.value === 'number' ? props.value : undefined;
   return (
-    <label>
+    <label title={props.title}>
       {props.label}
       <input
         type="number"
         step="any"
+        min={props.min}
         value={value ?? ''}
         placeholder={props.placeholder}
         onChange={(event) => {

@@ -1,5 +1,5 @@
 import type { InputType } from '@mascotte/engine';
-import { type InputChange, Player, type PlayerOptions } from '@mascotte/player';
+import { type FrameOptions, type InputChange, Player, type PlayerOptions } from '@mascotte/player';
 import { signal } from '@preact/signals';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { download } from '../files/io.ts';
@@ -10,7 +10,10 @@ import { isGaze } from './constraints.tsx';
 import { InputControls, inputNamesOf } from './machines.tsx';
 import { NumberField } from './motions.tsx';
 
-/** The player of the Preview tab, or `null` while there is none (no valid document yet, closed). */
+/**
+ * The player of the Preview tab, or `null` while there is none (no valid document yet, the player
+ * could not be made, the tab closed).
+ */
 export const previewPlayer = signal<Player | null>(null);
 
 /** The options a player is made with: the pointer's inputs, a gaze, a drag turn. */
@@ -25,12 +28,8 @@ interface Options {
 
 const NO_OPTIONS: Options = { hover: '', press: '', drag: '', click: '', gaze: '', turn: false };
 
-/** An input change of a sequence as edited: a value of the other kind is fitted on export. */
-interface Change {
-  readonly at: number;
-  readonly input: string;
-  readonly value?: boolean | number;
-}
+/** The most frames a sequence is exported with. */
+const MAX_FRAMES = 3600;
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -57,7 +56,7 @@ function baseName(): string {
   return typeof named === 'string' && named ? named : 'mascot';
 }
 
-/** A select of `names`, with "none" (an empty value) first. */
+/** A select of `names`, with "none" (an empty value) first, and the value too if it is not one. */
 function NameSelect(props: {
   label: string;
   value: string;
@@ -73,6 +72,9 @@ function NameSelect(props: {
         onChange={(event) => props.onValue((event.currentTarget as HTMLSelectElement).value)}
       >
         <option value="">none</option>
+        {props.value && !props.names.includes(props.value) ? (
+          <option value={props.value}>{props.value}</option>
+        ) : null}
         {props.names.map((name) => (
           <option key={name} value={name}>
             {name}
@@ -87,18 +89,32 @@ function NameSelect(props: {
 function Export(props: { player: Player; names: readonly string[] }) {
   const { player, names } = props;
   const [pixelRatio, setPixelRatio] = useState(1);
-  const [format, setFormat] = useState<'png' | 'svg'>('png');
+  const [format, setFormat] = useState<NonNullable<FrameOptions['format']>>('png');
   const [duration, setDuration] = useState(2);
   const [fps, setFps] = useState(30);
-  const [changes, setChanges] = useState<readonly Change[]>([]);
-  const edit = (index: number, change: Partial<Change>) =>
-    setChanges(changes.map((each, i) => (i === index ? { ...each, ...change } : each)));
-  const frame = (kind: 'png' | 'svg') =>
-    attempt('Could not export the frame', async () => {
+  // As edited: a value its input does not take (its input changed) is fitted on export, `false`
+  // for a bool, `0` for a number and none for a trigger.
+  const [changes, setChanges] = useState<readonly InputChange[]>([]);
+  const [busy, setBusy] = useState(false);
+  const edit = (index: number, change: Partial<InputChange>) =>
+    setChanges((all) => all.map((each, i) => (i === index ? { ...each, ...change } : each)));
+  const run = async (what: string, task: () => Promise<void>) => {
+    setBusy(true);
+    await attempt(what, task);
+    setBusy(false);
+  };
+  const frame = (kind: NonNullable<FrameOptions['format']>) =>
+    run('Could not export the frame', async () => {
       download(await player.exportFrame({ format: kind, pixelRatio }), `${baseName()}.${kind}`);
     });
   const frames = () =>
-    attempt('Could not export the frames', async () => {
+    run('Could not export the frames', async () => {
+      const count = Math.max(1, Math.round(duration * fps));
+      if (count > MAX_FRAMES) {
+        throw new RangeError(
+          `a sequence has at most ${MAX_FRAMES} frames, not ${count}: shorten it or lower its FPS.`,
+        );
+      }
       const inputs = changes.map(({ at, input, value }): InputChange => {
         const type = player.inputs.typeOf(input);
         if (type === 'bool') return { at, input, value: value === true };
@@ -120,12 +136,14 @@ function Export(props: { player: Player; names: readonly string[] }) {
         <NumberField
           label="Pixel ratio"
           value={pixelRatio}
+          min={0}
+          title="Canvas pixels per CSS pixel, above 0."
           onValue={(next) => (next !== undefined && next > 0 ? setPixelRatio(next) : false)}
         />
-        <button type="button" onClick={() => frame('png')}>
+        <button type="button" disabled={busy} onClick={() => frame('png')}>
           PNG frame
         </button>
-        <button type="button" onClick={() => frame('svg')}>
+        <button type="button" disabled={busy} onClick={() => frame('svg')}>
           SVG frame
         </button>
       </div>
@@ -135,7 +153,11 @@ function Export(props: { player: Player; names: readonly string[] }) {
           <select
             value={format}
             onChange={(event) =>
-              setFormat((event.currentTarget as HTMLSelectElement).value as 'png' | 'svg')
+              setFormat(
+                (event.currentTarget as HTMLSelectElement).value as NonNullable<
+                  FrameOptions['format']
+                >,
+              )
             }
           >
             <option value="png">PNG</option>
@@ -145,11 +167,15 @@ function Export(props: { player: Player; names: readonly string[] }) {
         <NumberField
           label="Duration (s)"
           value={duration}
+          min={0}
+          title={`Seconds, above 0; at most ${MAX_FRAMES} frames at the frame rate.`}
           onValue={(next) => (next !== undefined && next > 0 ? setDuration(next) : false)}
         />
         <NumberField
           label="FPS"
           value={fps}
+          min={0}
+          title={`Frames per second, above 0; at most ${MAX_FRAMES} frames in all.`}
           onValue={(next) => (next !== undefined && next > 0 ? setFps(next) : false)}
         />
       </div>
@@ -178,6 +204,8 @@ function Export(props: { player: Player; names: readonly string[] }) {
             <NumberField
               label={`Change ${i + 1} at (s)`}
               value={change.at}
+              min={0}
+              title="Seconds from the start, from 0 to before the last frame."
               onValue={(next) => (next !== undefined && next >= 0 ? edit(i, { at: next }) : false)}
             />
             {type === 'bool' ? (
@@ -217,19 +245,22 @@ function Export(props: { player: Player; names: readonly string[] }) {
         >
           Add input change
         </button>
-        <button type="button" onClick={frames}>
+        <button type="button" disabled={busy} onClick={frames}>
           Export frames
         </button>
+        {busy ? <span role="status">Exporting…</span> : null}
       </div>
     </fieldset>
   );
 }
 
 /**
- * The preview (docs/EDITOR.md, Preview): the document in a `Player`, as a page embeds it, loaded
+ * The preview (docs/EDITOR.md, 3.8): the document in a `Player`, as a page embeds it, loaded
  * again after each valid change with the editor's palette and parameters; while the document has
- * issues it plays the last valid one. Its pointer, gaze and turn options make it anew (they are
- * fixed when it is made). Its inputs are driven here, and its frames exported.
+ * issues, or a valid one fails to load, it plays the last that loaded and says so. Its pointer,
+ * gaze and turn options make it anew (they are fixed when it is made), paused if it was. Its
+ * inputs are driven here, and its frames exported. It is made per editor: one opened anew, or a
+ * prefab's mode, starts it afresh.
  */
 export function Preview() {
   const { document, issues, preview } = state.value;
@@ -237,11 +268,15 @@ export function Preview() {
   const { palette, params } = previewOf(document, preview);
   const paramsKey = JSON.stringify(params ?? {});
   const [options, setOptions] = useState(NO_OPTIONS);
+  // Why the player could not be made or loaded, and what it threw while playing (until Play).
   const [error, setError] = useState<string | null>(null);
-  // Bumped when the player loads or plays: its inputs are a new object, its state another.
+  const [paused, setPaused] = useState<string | null>(null);
+  // Bumped after each try to make or load the player (its inputs are a new object) and when Play
+  // or Pause is pressed (whether it plays changes), so what shows them renders again.
   const [, redraw] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
-  // The options the player was made with, and the last valid document with its palette and params.
+  // The options the player was made with, and the last valid document that was made or loaded,
+  // with its palette and params.
   const made = useRef<Options | null>(null);
   const last = useRef<{
     document: unknown;
@@ -249,16 +284,17 @@ export function Preview() {
     params: Record<string, number>;
   } | null>(null);
   useLayoutEffect(() => {
-    if (valid) last.current = { document, palette, params: params ?? {} };
-    const source = last.current;
+    const source = valid ? { document, palette, params: params ?? {} } : last.current;
     const host = stage.current;
     if (!source || !host) return;
     const now = previewPlayer.peek();
+    const reload = now !== null && made.current === options;
     try {
-      if (now && made.current === options) {
+      if (reload) {
         if (!valid) return;
         now.load(source.document, { palette: source.palette, params: source.params });
       } else {
+        const autoplay = now?.playing ?? true;
         now?.destroy();
         previewPlayer.value = null;
         // A destroyed WebGL renderer loses its canvas's context: each player has a canvas of its own.
@@ -269,15 +305,20 @@ export function Preview() {
           ...playerOptions(options),
           ...(source.palette === undefined ? {} : { palette: source.palette }),
           params: source.params,
+          autoplay,
           onError: (thrown) => {
             console.error(thrown);
-            setError(messageOf(thrown));
+            setPaused(`Preview paused: ${messageOf(thrown)}`);
           },
         });
       }
+      last.current = source;
       setError(null);
     } catch (thrown) {
-      setError(messageOf(thrown));
+      console.error(thrown);
+      setError(
+        reload ? `The preview shows an earlier version: ${messageOf(thrown)}` : messageOf(thrown),
+      );
     }
     redraw((n) => n + 1);
   }, [document, valid, palette, paramsKey, options]);
@@ -302,7 +343,7 @@ export function Preview() {
     <div class="preview form-panel">
       <div class="preview-stage" ref={stage} />
       <div class="preview-controls">
-        {valid ? null : (
+        {valid || (!player && error !== null) ? null : (
           <p class="empty">
             {player
               ? 'The document has issues: this is the last valid one until they are fixed.'
@@ -310,6 +351,7 @@ export function Preview() {
           </p>
         )}
         {error === null ? null : <p class="document-issues">{error}</p>}
+        {paused === null ? null : <p class="document-issues">{paused}</p>}
         <fieldset class="group" aria-label="Options">
           <legend>Options</legend>
           <div class="field-row">
@@ -347,7 +389,7 @@ export function Preview() {
             />
             <label
               class="check"
-              title="A drag turns the mascot: the root slot's rotation must not be animated."
+              title="A drag turns the mascot: the node of the root slot, else the tree's root, whose rotation must not be animated."
             >
               <input
                 type="checkbox"
@@ -368,13 +410,17 @@ export function Preview() {
               <div class="field-row">
                 <button
                   type="button"
+                  aria-label={player.playing ? 'Pause' : 'Play'}
                   onClick={() => {
                     if (player.playing) player.pause();
-                    else player.play();
+                    else {
+                      player.play();
+                      setPaused(null);
+                    }
                     redraw((n) => n + 1);
                   }}
                 >
-                  {player.playing ? '❚❚ Pause' : '▶ Play'}
+                  {player.playing ? '❚❚' : '▶'}
                 </button>
               </div>
               <InputControls inputs={player.inputs} names={names} canFire={player.playing} />
