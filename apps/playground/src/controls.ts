@@ -12,24 +12,22 @@ export interface ParamControl {
 }
 
 /**
- * The document's shape parameters as sliders: their own bounds, or from 0 (or the default, if
- * lower) to twice the default where a bound is missing; whole steps for whole numbers over a
- * range of 10 or more, else a hundredth of the range.
+ * The document's shape parameters as sliders. A missing bound is made from the default: the
+ * lower one is the least of 0, the default and one below the upper bound; the upper one the
+ * greatest of one above the lower bound and twice the default's size. A positive default
+ * without a lower bound never reaches 0 (a size of 0 is seldom valid): it stops a step above.
+ * Whole numbers over a range of 2 or more step by 1, others by a hundredth of the range; equal
+ * bounds give a fixed slider.
  */
 export function paramControls(document: MascotDocument): ParamControl[] {
   return Object.entries(document.params ?? {}).map(([name, param]) => {
     const value = param.default;
-    const min = param.min ?? Math.min(0, value);
+    let min = param.min ?? Math.min(0, value, (param.max ?? Number.POSITIVE_INFINITY) - 1);
     const max = param.max ?? Math.max(min + 1, Math.abs(value) * 2);
-    const whole = [min, max, value].every(Number.isInteger) && max - min >= 10;
-    return {
-      name,
-      min,
-      max,
-      step: whole ? 1 : (max - min) / 100,
-      value,
-      description: param.description,
-    };
+    const whole = [min, max, value].every(Number.isInteger) && max - min >= 2;
+    const step = max > min ? (whole ? 1 : (max - min) / 100) : 1;
+    if (param.min === undefined && value > 0 && min === 0) min = Math.min(step, value);
+    return { name, min, max, step, value, description: param.description };
   });
 }
 
@@ -88,6 +86,7 @@ export function slider(options: {
   value: number;
   format?: (value: number) => string;
   title?: string;
+  disabled?: boolean;
   onInput: (value: number) => void;
 }): { node: HTMLElement; set(value: number): void } {
   const format = options.format ?? ((value: number) => String(Math.round(value * 100) / 100));
@@ -97,6 +96,7 @@ export function slider(options: {
     max: String(options.max),
     step: String(options.step),
     value: String(options.value),
+    disabled: options.disabled ?? false,
   });
   const output = element('output', { textContent: format(options.value) });
   input.addEventListener('input', () => {

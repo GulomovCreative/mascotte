@@ -8,6 +8,8 @@ import {
   HitTester,
   type Inputs,
   type Node,
+  ORBIT_MAX_ZOOM,
+  ORBIT_MIN_ZOOM,
   type Orbit,
   orbitFrom,
   panOrbit,
@@ -18,6 +20,7 @@ import {
   WebGLRenderer,
   zoomOrbit,
 } from '@mascotte/engine';
+import { readDocument } from '@mascotte/format';
 import { Player, pauseWhenOffscreen } from '@mascotte/player';
 import {
   button,
@@ -36,12 +39,38 @@ export interface Host {
   readonly stage: HTMLElement;
   readonly panel: HTMLElement;
   readonly renderer: 'webgl' | 'canvas';
-  /** Whether time runs; read every frame. */
+  /** Whether time runs; read every frame, as the switch changes it. */
   readonly animate: boolean;
-  /** Reports a drawn frame, for the fps counter. */
+  /** Counts a frame of the example's loop, for the fps counter. */
   frame(): void;
-  /** Shows an error; the example has stopped. */
+  /**
+   * Shows a fatal error in place of the example. The example calls it once, after stopping its
+   * own loop; errors it can recover from (a control, an export) it shows itself.
+   */
   error(error: unknown): void;
+}
+
+/** An error's message, for a line on the page. */
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Runs `setup`, which hands what it makes to `defer`; returns a function that undoes all of it,
+ * last first. If `setup` throws, what it made so far is undone before the error goes on.
+ */
+export function guarded(setup: (defer: (cleanup: () => void) => void) => void): () => void {
+  const cleanups: (() => void)[] = [];
+  const undo = () => {
+    for (const cleanup of cleanups.splice(0).reverse()) cleanup();
+  };
+  try {
+    setup((cleanup) => cleanups.push(cleanup));
+  } catch (error) {
+    undo();
+    throw error;
+  }
+  return undo;
 }
 
 /** A frame to draw: its size in CSS pixels and, unless it fills the canvas, its pixel ratio. */
@@ -53,8 +82,12 @@ export interface Frame {
 }
 
 export interface Draw {
-  /** Draws a frame, sizing the canvas to it; false if nothing changed since the last. */
+  /**
+   * Draws a frame, sizing the canvas to it; false if nothing changed since the last, or if the
+   * WebGL2 context is lost (`lost`).
+   */
   (scene: Scene, camera: Camera, frame: Frame): boolean;
+  readonly lost: boolean;
   destroy(): void;
 }
 
@@ -75,24 +108,38 @@ export function createDraw(
     const width = Math.round(frame.width * pixelRatio);
     const height = Math.round(frame.height * pixelRatio);
     // Setting the size clears the canvas, so only when it changes.
+    const resized = canvas.width !== width || canvas.height !== height;
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    return { ...frame, pixelRatio };
+    return { frame: { ...frame, pixelRatio }, resized };
   };
   if (kind === 'webgl') {
-    const gl = new WebGLRenderer(canvas);
-    const draw = (scene: Scene, camera: Camera, frame: Frame) =>
-      gl.render(scene, camera, fit(frame));
-    return Object.assign(draw, { destroy: () => gl.destroy() });
+    let gl: WebGLRenderer;
+    try {
+      gl = new WebGLRenderer(canvas);
+    } catch (error) {
+      throw new Error(`WebGL2 cannot start here: ${messageOf(error)} Canvas 2D may work.`, {
+        cause: error,
+      });
+    }
+    const draw = (scene: Scene, camera: Camera, frame: Frame) => {
+      const fitted = fit(frame);
+      // A resized canvas is cleared, while the renderer sees the same inputs: draw anew.
+      if (fitted.resized) gl.invalidate();
+      return gl.render(scene, camera, fitted.frame);
+    };
+    return Object.defineProperties(Object.assign(draw, { destroy: () => gl.destroy() }), {
+      lost: { get: () => gl.contextLost },
+    }) as Draw;
   }
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D is not available in this browser.');
   const renderer = new CanvasRenderer({ partialOcclusion });
   const draw = (scene: Scene, camera: Camera, frame: Frame) => {
-    renderer.render(ctx, scene, camera, fit(frame));
+    renderer.render(ctx, scene, camera, fit(frame).frame);
     return true;
   };
-  return Object.assign(draw, { destroy: () => {} });
+  return Object.assign(draw, { lost: false, destroy: () => {} });
 }
 
 /** The scene on screen, as the debug view and the hit test read it. */
@@ -110,8 +157,9 @@ function frameOf(stage: HTMLElement, width: number, height: number) {
   const box = element('div', { className: 'frame' }, canvas, overlay);
   box.style.width = `${width * 2}px`;
   box.style.aspectRatio = `${width} / ${height}`;
-  stage.append(element('figure', { className: 'shot' }, box, caption));
-  return { canvas, overlay, caption };
+  const figure = element('figure', { className: 'shot' }, box, caption);
+  stage.append(figure);
+  return { canvas, overlay, caption, figure };
 }
 
 const DEBUG_TOGGLES: readonly { key: keyof DebugView; label: string; title: string }[] = [
@@ -225,10 +273,11 @@ function debugLayer(
 const degrees = (radians: number) => `${Math.round((radians * 180) / Math.PI)}°`;
 
 /**
- * Camera controls: a drag on the canvas orbits the camera about where it looks (shift-drag pans),
- * the wheel zooms, the sliders do the same and Reset puts the camera back. The orbit is written
- * into the shown camera by `apply` (after each pose, which may move the camera itself); `rehome`
- * starts over from a new camera (a document loaded again).
+ * Camera controls: a drag on the canvas orbits the camera about where it looks (a shift-drag or
+ * the middle button pans), the wheel zooms, the sliders do the same and Reset puts the camera
+ * back. A change writes the orbit into the camera at once; `apply` writes it again, for a loop
+ * whose pose moves the camera itself (call it after the pose). `rehome` moves the orbit onto a
+ * new camera (a document loaded again) and keeps it; Reset then puts the new camera back.
  */
 function cameraControls(
   panel: HTMLElement,
@@ -244,7 +293,7 @@ function cameraControls(
     orbit = next;
     yaw.set(next.yaw);
     pitch.set(next.pitch);
-    zoom.set(next.zoom);
+    zoom.set(Math.log(next.zoom));
     apply();
     changed();
   };
@@ -267,21 +316,22 @@ function cameraControls(
     format: degrees,
     onInput: (value) => set({ ...current(), pitch: value }),
   });
+  // On a log scale over the orbit's whole range, so the wheel and the slider agree.
   const zoom = slider({
     label: 'Zoom',
-    min: 0.25,
-    max: 6,
+    min: Math.log(ORBIT_MIN_ZOOM),
+    max: Math.log(ORBIT_MAX_ZOOM),
     step: 0.01,
-    value: home.zoom,
-    format: (value) => `${value.toFixed(2)}×`,
-    onInput: (value) => set({ ...current(), zoom: value }),
+    value: Math.log(home.zoom),
+    format: (value) => `${Math.exp(value).toFixed(2)}×`,
+    onInput: (value) => set({ ...current(), zoom: Math.exp(value) }),
   });
   const reset = () => {
     orbit = null;
     restore();
     yaw.set(0);
     pitch.set(0);
-    zoom.set(home.zoom);
+    zoom.set(Math.log(home.zoom));
     changed();
   };
   section(
@@ -292,7 +342,7 @@ function cameraControls(
     zoom.node,
     element('p', {
       className: 'hint',
-      textContent: 'Drag to orbit, shift-drag to pan, wheel to zoom.',
+      textContent: 'Drag to orbit, shift-drag or middle-drag to pan, wheel to zoom.',
     }),
     element('div', { className: 'buttons' }, button('Reset', reset)),
   );
@@ -366,9 +416,19 @@ function remember(camera: Camera): () => void {
 
 /**
  * The machines' inputs as controls: a switch for a bool, a number field, a button for a trigger.
- * `sync` shows the values the pointer or the machines set, except in a field being edited.
+ * An input that refuses a value says why under them. `sync` shows the values the pointer or the
+ * machines set, except in a field being edited.
  */
 function inputsSection(panel: HTMLElement, inputs: () => Inputs) {
+  const problem = element('p', { className: 'hint problem', role: 'status' });
+  const attempt = (name: string, action: () => void) => {
+    try {
+      action();
+      problem.textContent = '';
+    } catch (error) {
+      problem.textContent = `${name}: ${messageOf(error)}`;
+    }
+  };
   const fields: { name: string; input: HTMLInputElement }[] = [];
   const rows = inputControls(inputs()).map(({ name, type }) => {
     if (type === 'trigger') {
@@ -376,21 +436,23 @@ function inputsSection(panel: HTMLElement, inputs: () => Inputs) {
         'div',
         { className: 'row' },
         element('span', {}, name),
-        button('Fire', () => inputs().fire(name)),
+        button('Fire', () => attempt(name, () => inputs().fire(name))),
       );
     }
     const input =
       type === 'bool'
         ? element('input', { type: 'checkbox' })
         : element('input', { type: 'number', step: '0.1', className: 'number' });
-    input.addEventListener('input', () => {
-      if (type === 'bool') inputs().set(name, input.checked);
-      else if (Number.isFinite(input.valueAsNumber)) inputs().set(name, input.valueAsNumber);
-    });
+    input.addEventListener('input', () =>
+      attempt(name, () => {
+        if (type === 'bool') inputs().set(name, input.checked);
+        else if (Number.isFinite(input.valueAsNumber)) inputs().set(name, input.valueAsNumber);
+      }),
+    );
     fields.push({ name, input });
     return element('label', { className: 'row' }, element('span', {}, name), input);
   });
-  if (rows.length > 0) section(panel, 'Inputs', ...rows);
+  if (rows.length > 0) section(panel, 'Inputs', ...rows, problem);
   return () => {
     for (const { name, input } of fields) {
       if (input === document.activeElement) continue;
@@ -401,182 +463,207 @@ function inputsSection(panel: HTMLElement, inputs: () => Inputs) {
   };
 }
 
-/** A scene the page poses and draws: time runs while animation is on; offscreen, no frames. */
+/** A section's line for an error the example recovers from. */
+function problemLine(): HTMLParagraphElement {
+  return element('p', { className: 'hint problem', role: 'status' });
+}
+
+/**
+ * A scene the page poses and draws: time runs while animation is on; offscreen, no frames. A lost
+ * WebGL2 context is said under the frame until it comes back.
+ */
 export function mountScene(example: SceneExample, host: Host): () => void {
-  const built = example.build();
-  const { width, height } = example;
-  const parts = frameOf(host.stage, width, height);
-  const draw = createDraw(parts.canvas, host.renderer);
-  const camera = cameraControls(
-    host.panel,
-    parts.canvas,
-    () => built.camera,
-    () => {},
-  );
-  const inputs = built.inputs;
-  const sync = inputs ? inputsSection(host.panel, () => inputs) : () => {};
-  const debug = debugLayer(host.panel, parts, width, height, built.rig !== null);
-  let time = 0;
-  const subscription = Ticker.shared.add((dt) => {
-    try {
-      if (host.animate) time += dt;
-      built.pose(time);
-      camera.apply();
-      draw(built.scene, built.camera, example);
-      debug.update(built);
-      sync();
-      host.frame();
-    } catch (error) {
-      subscription.remove();
-      host.error(error);
-    }
+  return guarded((defer) => {
+    const built = example.build();
+    const { width, height } = example;
+    const parts = frameOf(host.stage, width, height);
+    defer(() => parts.figure.remove());
+    const draw = createDraw(parts.canvas, host.renderer);
+    defer(() => draw.destroy());
+    const camera = cameraControls(
+      host.panel,
+      parts.canvas,
+      () => built.camera,
+      () => {},
+    );
+    defer(() => camera.dispose());
+    const inputs = built.inputs;
+    const sync = inputs ? inputsSection(host.panel, () => inputs) : () => {};
+    const debug = debugLayer(host.panel, parts, width, height, built.rig !== null);
+    defer(() => debug.dispose());
+    let time = 0;
+    const subscription = Ticker.shared.add((dt) => {
+      try {
+        if (host.animate) time += dt;
+        built.pose(time);
+        camera.apply();
+        if (!draw(built.scene, built.camera, example) && draw.lost) {
+          parts.caption.textContent = 'The WebGL2 context is lost; waiting for it to come back.';
+          return;
+        }
+        debug.update(built);
+        sync();
+        host.frame();
+      } catch (error) {
+        subscription.remove();
+        host.error(error);
+      }
+    });
+    defer(() => subscription.remove());
+    defer(pauseWhenOffscreen(subscription, parts.canvas));
   });
-  const unobserve = pauseWhenOffscreen(subscription, parts.canvas);
-  return () => {
-    unobserve();
-    subscription.remove();
-    camera.dispose();
-    debug.dispose();
-    draw.destroy();
-  };
 }
 
 /**
  * A mascot played from its document, as a page embeds one: the player draws it and drives its
  * pointer inputs and gaze; the controls set its inputs, palette and shape parameters, orbit its
- * camera and export the frame.
+ * camera and export the frame. Only an error of the player itself (`onError`) stops it; a
+ * parameter the document refuses or a failed export is said beside its control.
  */
 export function mountPlayer(example: PlayerExample, host: Host): () => void {
-  // The player checks the document; the frame size only sizes the canvas before it does.
-  const { width, height } = (example.document as { view: { width: number; height: number } }).view;
-  const parts = frameOf(host.stage, width, height);
-  let stopped = false;
-  const player = new Player(parts.canvas, example.document, {
-    renderer: host.renderer,
-    ...example.input,
-    autoplay: host.animate,
-    onError: (error) => {
-      stopped = true;
-      host.error(error);
-    },
-  });
-  const attempt = (action: () => void) => {
-    if (stopped) return;
-    try {
-      action();
-    } catch (error) {
-      stopped = true;
-      player.pause();
-      host.error(error);
-    }
-  };
-  const camera = cameraControls(
-    host.panel,
-    parts.canvas,
-    () => player.camera,
-    () => {
-      if (!player.playing) attempt(() => player.render());
-    },
-  );
-  const sync = inputsSection(host.panel, () => player.inputs);
-
-  const swatches = paletteSwatches(player.document);
-  if (swatches.length > 1) {
-    const buttons = swatches.map(({ name, colors }) => {
-      const node = button(
-        '',
-        () =>
-          attempt(() => {
-            player.setPalette(name);
-            for (const other of buttons) other.setAttribute('aria-pressed', String(other === node));
-          }),
-        'swatch',
-      );
-      node.append(
-        element(
-          'span',
-          { className: 'dots' },
-          ...colors.map((color) => {
-            const dot = element('i');
-            dot.style.background = color;
-            return dot;
-          }),
-        ),
-        name,
-      );
-      node.setAttribute('aria-pressed', String(name === player.palette));
-      return node;
+  return guarded((defer) => {
+    // Read first: a bad document is a `DocumentError` before anything is made.
+    const document = readDocument(example.document);
+    const { width, height } = document.view;
+    const parts = frameOf(host.stage, width, height);
+    defer(() => parts.figure.remove());
+    let stopped = false;
+    const player = new Player(parts.canvas, document, {
+      renderer: host.renderer,
+      ...example.input,
+      autoplay: host.animate,
+      onError: (error) => {
+        stopped = true;
+        host.error(error);
+      },
     });
-    section(host.panel, 'Palette', element('div', { className: 'swatches' }, ...buttons));
-  }
+    defer(() => player.destroy());
+    const attempt = (action: () => void) => {
+      if (stopped) return;
+      try {
+        action();
+      } catch (error) {
+        stopped = true;
+        player.pause();
+        host.error(error);
+      }
+    };
+    const camera = cameraControls(
+      host.panel,
+      parts.canvas,
+      () => player.camera,
+      () => {
+        if (!player.playing) attempt(() => player.render());
+      },
+    );
+    defer(() => camera.dispose());
+    const sync = inputsSection(host.panel, () => player.inputs);
 
-  const params: Record<string, number> = {};
-  const sliders = paramControls(player.document).map(
-    (param) =>
-      slider({
+    const swatches = paletteSwatches(player.document);
+    if (swatches.length > 1) {
+      const buttons = swatches.map(({ name, colors }) => {
+        const node = button(
+          '',
+          () =>
+            attempt(() => {
+              player.setPalette(name);
+              for (const other of buttons) {
+                other.setAttribute('aria-pressed', String(other === node));
+              }
+            }),
+          'swatch',
+        );
+        const dots = colors.map((color) => {
+          const dot = element('i');
+          dot.style.background = color;
+          return dot;
+        });
+        node.append(element('span', { className: 'dots' }, ...dots), name);
+        node.setAttribute('aria-pressed', String(name === player.palette));
+        return node;
+      });
+      section(host.panel, 'Palette', element('div', { className: 'swatches' }, ...buttons));
+    }
+
+    // A parameter the document refuses leaves the running mascot as it was (`load` keeps it):
+    // the slider goes back and the reason shows under the sliders.
+    const params: Record<string, number> = {};
+    const refused = problemLine();
+    const sliders = paramControls(player.document).map((param) => {
+      const control = slider({
         label: param.name,
         min: param.min,
         max: param.max,
         step: param.step,
         value: param.value,
+        disabled: param.min === param.max,
         ...(param.description === undefined ? {} : { title: param.description }),
-        onInput: (value) =>
-          attempt(() => {
-            params[param.name] = value;
-            player.load(player.document, { params });
-            camera.rehome();
-            if (!player.playing) player.render();
-          }),
-      }).node,
-  );
-  if (sliders.length > 0) section(host.panel, 'Shape parameters', ...sliders);
-
-  const debug = debugLayer(host.panel, parts, width, height, true);
-
-  const download = (format: 'png' | 'svg') => {
-    player
-      .exportFrame({ format, pixelRatio: 2 })
-      .then((blob) => {
-        const link = element('a', {
-          href: URL.createObjectURL(blob),
-          download: `${example.id}.${format}`,
-        });
-        link.click();
-        // Some browsers drop a download whose URL goes at once.
-        setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-      })
-      .catch(host.error);
-  };
-  section(
-    host.panel,
-    'Export frame',
-    element(
-      'div',
-      { className: 'buttons' },
-      button('PNG', () => download('png')),
-      button('SVG', () => download('svg')),
-    ),
-  );
-
-  // After the player's own frame: follow the animation switch, draw the overlay, show the inputs.
-  const subscription = Ticker.shared.add(() => {
-    if (stopped) return;
-    attempt(() => {
-      if (host.animate !== player.playing) {
-        if (host.animate) player.play();
-        else player.pause();
-      }
-      debug.update({ scene: player.scene, camera: player.camera, rig: player.animator.rig });
-      sync();
-      host.frame();
+        onInput: (value) => {
+          if (stopped) return;
+          const next = { ...params, [param.name]: value };
+          try {
+            player.load(player.document, { params: next });
+          } catch (error) {
+            control.set(params[param.name] ?? param.value);
+            refused.textContent = `${param.name} ${value}: ${messageOf(error)}`;
+            return;
+          }
+          params[param.name] = value;
+          refused.textContent = '';
+          camera.rehome();
+          if (!player.playing) attempt(() => player.render());
+        },
+      });
+      return control.node;
     });
+    if (sliders.length > 0) section(host.panel, 'Shape parameters', ...sliders, refused);
+
+    const debug = debugLayer(host.panel, parts, width, height, true);
+    defer(() => debug.dispose());
+
+    const exportProblem = problemLine();
+    const download = (format: 'png' | 'svg') => {
+      exportProblem.textContent = '';
+      player
+        .exportFrame({ format, pixelRatio: 2 })
+        .then((blob) => {
+          const link = element('a', {
+            href: URL.createObjectURL(blob),
+            download: `${example.id}.${format}`,
+          });
+          link.click();
+          // Some browsers drop a download whose URL goes at once.
+          setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+        })
+        .catch((error: unknown) => {
+          exportProblem.textContent = `${format.toUpperCase()}: ${messageOf(error)}`;
+        });
+    };
+    section(
+      host.panel,
+      'Export frame',
+      element(
+        'div',
+        { className: 'buttons' },
+        button('PNG', () => download('png')),
+        button('SVG', () => download('svg')),
+      ),
+      exportProblem,
+    );
+
+    // After the player's own frame: follow the animation switch, draw the overlay, show the inputs.
+    const subscription = Ticker.shared.add(() => {
+      attempt(() => {
+        if (host.animate !== player.playing) {
+          if (host.animate) player.play();
+          else player.pause();
+        }
+        debug.update({ scene: player.scene, camera: player.camera, rig: player.animator.rig });
+        sync();
+        host.frame();
+      });
+    });
+    defer(() => subscription.remove());
+    defer(pauseWhenOffscreen(subscription, parts.canvas));
   });
-  const unobserve = pauseWhenOffscreen(subscription, parts.canvas);
-  return () => {
-    unobserve();
-    subscription.remove();
-    camera.dispose();
-    debug.dispose();
-    player.destroy();
-  };
 }
