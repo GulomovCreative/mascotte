@@ -303,6 +303,14 @@ nav a[aria-current="page"] {
   color: var(--muted);
 }
 
+.problem {
+  color: var(--red);
+}
+
+.problem:empty {
+  display: none;
+}
+
 input[type="range"] {
   width: 100%;
   margin: 0;

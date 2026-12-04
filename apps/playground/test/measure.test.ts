@@ -11,8 +11,8 @@ describe('frame times', () => {
     for (let ms = 1; ms <= 100; ms++) times.add(ms);
     expect(times.summary()).toEqual({ count: 100, mean: 50.5, p95: 95 });
     times.add(1000);
-    // Still 100 frames: the window is 120.
-    expect(times.summary()?.p95).toBe(96);
+    // 101 frames, all within the window of 120: the 96th smallest is the 95th percentile.
+    expect(times.summary()).toMatchObject({ count: 101, p95: 96 });
   });
 
   it('keeps only the last frames of its window, and starts over on clear', () => {
