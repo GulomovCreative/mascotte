@@ -8,7 +8,7 @@ import { Machines } from './panels/machines.tsx';
 import { Preview } from './panels/preview.tsx';
 import { SceneTree } from './panels/scene-tree.tsx';
 import { Timeline } from './panels/timeline.tsx';
-import { state } from './store.ts';
+import { editor, state } from './store.ts';
 import { Viewport } from './viewport/viewport.tsx';
 
 /** The tabs of the bottom panel. */
@@ -91,7 +91,8 @@ function BottomPanel() {
         ) : open === 'Constraints' ? (
           <Constraints />
         ) : (
-          <Preview />
+          // Per editor: another document, or a prefab's mode, starts the preview afresh.
+          <Preview key={editor.value} />
         )}
       </div>
     </section>
