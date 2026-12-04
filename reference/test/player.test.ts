@@ -574,6 +574,38 @@ describe('Player', () => {
     player.destroy();
   });
 
+  it('draws the running document again when a loaded one fails to draw, and pauses if it cannot', () => {
+    // No layout size: the canvas takes the frame's size, so a load of another size resizes it.
+    const { canvas, surface } = fakeCanvas(0, 0);
+    const ctx = surface.getContext('2d');
+    const pixel = (x: number, y: number) => [...ctx.getImageData(x, y, 1, 1).data];
+    const errors: unknown[] = [];
+    const player = new Player(canvas, json(), {
+      renderer: 'canvas',
+      ticker: manualTicker().ticker,
+      onError: (error) => errors.push(error),
+    });
+    const day = pipDocument();
+    const small = JSON.stringify({ ...day, view: { ...day.view, width: 120, height: 120 } });
+    const clear = vi.spyOn(ctx, 'clearRect').mockImplementationOnce(() => {
+      throw new Error('lost');
+    });
+    expect(() => player.load(small)).toThrow('lost');
+    expect([canvas.width, canvas.height, pixel(150, 100)]).toEqual([240, 240, yellow]);
+    expect([errors, player.playing]).toEqual([[], true]);
+    // The old one fails to draw too: the load throws its own error and the redraw's pauses.
+    clear
+      .mockImplementationOnce(() => {
+        throw new Error('lost');
+      })
+      .mockImplementationOnce(() => {
+        throw new Error('lost again');
+      });
+    expect(() => player.load(small)).toThrow(/^lost$/);
+    expect([errors.map(String), player.playing]).toEqual([['Error: lost again'], false]);
+    player.destroy();
+  });
+
   it('exports the frame as SVG and a sequence from the start, leaving the shown mascot alone', async () => {
     const { canvas } = fakeCanvas();
     const { ticker } = manualTicker();
