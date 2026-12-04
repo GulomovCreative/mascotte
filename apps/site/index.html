@@ -38,14 +38,14 @@
 
         <div class="cast">
           <figure class="mascot" data-mascot="pip">
-            <canvas role="img" aria-label="Pip, a round yellow chick, playing live"></canvas>
+            <div class="frame"><canvas role="img" aria-label="Pip, a round yellow chick, playing live"></canvas></div>
             <figcaption>
               <strong>Pip</strong>
               <span>A chick. Hover to cheer it up, click to startle it, drag to turn it.</span>
             </figcaption>
           </figure>
           <figure class="mascot" data-mascot="gloop">
-            <canvas role="img" aria-label="Gloop, a slime, playing live"></canvas>
+            <div class="frame"><canvas role="img" aria-label="Gloop, a slime, playing live"></canvas></div>
             <figcaption>
               <strong>Gloop</strong>
               <span>A slime. Click and it hops; drag to turn it.</span>
@@ -53,7 +53,7 @@
             </figcaption>
           </figure>
           <figure class="mascot" data-mascot="miso">
-            <canvas role="img" aria-label="Miso, a cat on four legs, playing live"></canvas>
+            <div class="frame"><canvas role="img" aria-label="Miso, a cat on four legs, playing live"></canvas></div>
             <figcaption>
               <strong>Miso</strong>
               <span>A cat. It watches the pointer and hops on a click.</span>
@@ -61,6 +61,10 @@
             </figcaption>
           </figure>
         </div>
+        <p class="motion" hidden>
+          Your device asks for reduced motion, so the mascots stand still.
+          <button type="button">Play them anyway</button>
+        </p>
         <p class="note">
           Three archetypes, one shared library of motions. Every mascot above is a document played
           by the same <code>Player</code>.
@@ -75,20 +79,22 @@
               Give the player a canvas and a document. It fits the mascot into the canvas, runs
               its animation and sends pointer events to the inputs you name.
             </p>
-            <pre><code>import { Ticker } from '@mascotte/engine';
-import { bindTickerToPage, Player } from '@mascotte/player';
+            <pre><code>import {
+  bindTickerToPage, Player, Ticker,
+} from '@mascotte/player';
 
 // Stop every mascot while the tab is hidden
 // or the visitor asks for reduced motion.
 bindTickerToPage(Ticker.shared);
 
-const canvas = document.querySelector('canvas');
+const canvas = document.querySelector('canvas')!;
 const json = await fetch('gloop.json').then((r) =&gt; r.text());
 
 const player = new Player(canvas, json, {
   // A click on the mascot fires its poke input.
   pointer: { click: 'poke' },
-  // A drag turns it; it turns back in half a second.
+  // A drag turns it; it eases back, with a time
+  // constant of half a second.
   turn: { settle: 0.5 },
 });</code></pre>
             <p class="aside">
@@ -99,7 +105,7 @@ const player = new Player(canvas, json, {
           </div>
 
           <figure class="mascot demo" data-mascot="gloop">
-            <canvas role="img" aria-label="Gloop, driven by the buttons below"></canvas>
+            <div class="frame"><canvas role="img" aria-label="Gloop, driven by the buttons below"></canvas></div>
             <figcaption>
               <span>Each control makes the call next to it.</span>
               <ul class="calls">
@@ -120,6 +126,11 @@ const player = new Player(canvas, json, {
                   <code>player.setPalette('berry')</code>
                 </li>
               </ul>
+              <p class="status" role="status"></p>
+              <p class="motion" hidden>
+                Motion is paused at your device's request, so a poke shows nothing.
+                <button type="button">Play anyway</button>
+              </p>
             </figcaption>
           </figure>
         </div>
@@ -128,9 +139,11 @@ const player = new Player(canvas, json, {
       <section id="api" class="reference">
         <h2>Player API</h2>
         <p class="intro">
-          Everything comes from <code>@mascotte/player</code>. A bad document throws a
-          <code>DocumentError</code> that lists every problem with its path, for example
-          <code>root.children[2].props.diameter: expected a number at least 0, got -1.</code>
+          Everything comes from <code>@mascotte/player</code>. A document that does not
+          validate throws a <code>DocumentError</code> that lists every problem with its path, for
+          example <code>root.children[2].props.diameter: expected a number at least 0, got -1.</code>
+          Bad JSON, another format or an unknown version throws one at the first problem, and
+          options the document cannot satisfy throw a plain <code>Error</code>.
         </p>
 
         <h3 id="api-constructor"><code>new Player(canvas, document, options?)</code></h3>
@@ -153,13 +166,15 @@ const player = new Player(canvas, json, {
           </dd>
           <dt><code>gaze</code></dt>
           <dd>
-            The name of an <code>aim</code> or <code>lookAt</code> constraint in the document. The
-            head follows the pointer while it is over the canvas and eases back when it leaves.
+            The name of an <code>aim</code> or <code>lookAt</code> constraint in the document that
+            aims at a point, not at a node. The head follows the pointer while it is over the
+            canvas and eases back when it leaves.
           </dd>
           <dt><code>turn</code></dt>
           <dd>
-            A drag anywhere on the canvas turns the mascot. <code>{ settle: 0.5 }</code> turns it
-            back over half a second; <code>speed</code> and <code>maxPitch</code> tune the drag.
+            A drag anywhere on the canvas turns the mascot. With <code>{ settle: 0.5 }</code> it
+            eases back after the drag, with a time constant of half a second; <code>speed</code>
+            and <code>maxPitch</code> tune the drag.
             Off (<code>null</code>) by default.
           </dd>
           <dt><code>params</code></dt>
@@ -195,8 +210,9 @@ const player = new Player(canvas, json, {
           </dd>
           <dt><code>play()</code>, <code>pause()</code>, <code>playing</code></dt>
           <dd>
-            Start and stop time. A paused mascot keeps its last frame and still follows a drag or
-            a gaze, but a click does not fire.
+            Start and stop time. A paused mascot keeps its last frame; a drag still turns it,
+            shown on the next <code>render()</code> or after <code>play()</code>; the gaze holds; a
+            click does not fire.
           </dd>
           <dt><code>setPalette(name)</code>, <code>palette</code>, <code>palettes</code></dt>
           <dd>
@@ -224,13 +240,13 @@ const player = new Player(canvas, json, {
         <dl class="members">
           <dt><code>exportFrame({ format, pixelRatio }?)</code></dt>
           <dd>
-            The frame as it stands, as a <code>Blob</code>: <code>'png'</code> (default), drawn
+            Resolves to the frame as it stands, as a <code>Blob</code>: <code>'png'</code> (default), drawn
             the way the page draws it, or <code>'svg'</code>, as vectors.
             <code>pixelRatio</code> scales the document's frame size; 1 by default.
           </dd>
           <dt><code>exportFrames({ duration, fps, inputs, format, pixelRatio })</code></dt>
           <dd>
-            A sequence of frames from the start, for a video: <code>duration</code> seconds at
+            Resolves to a <code>Blob[]</code>, a sequence of frames from the start, for a video: <code>duration</code> seconds at
             <code>fps</code> (30 by default). <code>inputs</code> schedules changes such as
             <code>{ at: 0.5, input: 'poke' }</code>. It plays a copy, so the mascot on the page
             does not move.
@@ -243,13 +259,13 @@ const player = new Player(canvas, json, {
           <dd>
             Pauses the loop while the tab is hidden and while the visitor asks for reduced motion
             (pass <code>{ reducedMotion: 'ignore' }</code> to keep playing). One call covers every
-            player on the loop.
+            player on the loop. It returns a function that unbinds it.
           </dd>
         </dl>
       </section>
 
       <section id="make" class="band">
-        <div class="split">
+        <div class="split wide-end">
           <div>
             <h2>Make your own</h2>
             <p>
@@ -279,7 +295,8 @@ const player = new Player(canvas, json, {
             <h3>The document</h3>
             <p>
               A versioned JSON file. Older versions are migrated when read; a newer one is refused.
-              This is Gloop, shortened:
+              This is Gloop cut down to its body, its empty eye and lid groups, a breath and a hop
+              on a poke; it plays as it stands:
             </p>
             <pre><code>{
   "format": "mascotte",
@@ -287,10 +304,10 @@ const player = new Player(canvas, json, {
   "meta": { "name": "Gloop" },
   "archetype": "blob",
   "params": {
-    "eyeSize": { "default": 18, "min": 10 }
+    "eyeSize": { "default": 18, "min": 10, "max": 28 }
   },
   "palettes": {
-    "mint": { "body": "#7fe0b4", "ink": "#1d3a30" },
+    "mint": { "body": "#7fe0b4" },
     "berry": { "body": "#c3a2ff" }
   },
   "view": {
@@ -300,12 +317,55 @@ const player = new Player(canvas, json, {
   "camera": { "props": { "zoom": 1.4 } },
   "root": {
     "type": "Node", "id": "stage",
-    "children": []
+    "children": [{
+      "type": "Node", "id": "gloop",
+      "props": { "position": { "x": 0, "y": 46, "z": 0 } },
+      "children": [{
+        "type": "Sphere", "id": "body",
+        "props": {
+          "diameter": 84,
+          "position": { "x": 0, "y": -42, "z": 0 },
+          "style.color": { "color": "body" }
+        },
+        "children": [
+          {
+            "type": "Node", "id": "eyes",
+            "props": { "position": { "x": 0, "y": -4, "z": 40 } }
+          },
+          { "type": "Node", "id": "lids" }
+        ]
+      }]
+    }]
   },
-  "rig": { "slots": { "root": "gloop" } },
-  "motions": { "breathe": {}, "hop": {} },
-  "layers": [],
-  "machines": []
+  "rig": {
+    "slots": {
+      "root": "gloop", "body": "body",
+      "eyes": "eyes", "lids": "lids"
+    }
+  },
+  "motions": {
+    "breathe": { "library": "breathe" },
+    "hop": { "library": "hop" }
+  },
+  "layers": [
+    { "name": "breathe", "mode": "additive", "play": "breathe" },
+    { "name": "react", "mode": "additive" }
+  ],
+  "machines": [{
+    "name": "react", "layer": "react",
+    "inputs": [{ "name": "poke", "type": "trigger" }],
+    "states": [
+      { "name": "rest" },
+      { "name": "hop", "motion": "hop" }
+    ],
+    "transitions": [
+      {
+        "from": "rest", "to": "hop",
+        "conditions": [{ "input": "poke" }]
+      },
+      { "from": "hop", "to": "rest", "exitTime": 1 }
+    ]
+  }]
 }</code></pre>
             <p class="aside">
               <code>view</code> is the frame the player fits into the canvas, and

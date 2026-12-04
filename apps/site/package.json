@@ -9,11 +9,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@mascotte/engine": "workspace:*",
     "@mascotte/player": "workspace:*",
     "@mascotte/reference": "workspace:*"
   },
   "devDependencies": {
+    "@mascotte/engine": "workspace:*",
+    "@mascotte/format": "workspace:*",
     "vite": "8.3.5"
   }
 }
