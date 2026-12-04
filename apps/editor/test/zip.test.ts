@@ -26,6 +26,10 @@ function entries(bytes: Uint8Array): { name: string; data: Uint8Array; flags: nu
     const local = view.getUint32(at + 42, true);
     expect(view.getUint32(local, true)).toBe(0x04034b50);
     expect(view.getUint16(local + 6, true)).toBe(flags);
+    // Stored: method 0, both sizes the data's.
+    expect(view.getUint16(at + 10, true)).toBe(0);
+    expect(view.getUint16(local + 8, true)).toBe(0);
+    expect(view.getUint32(at + 20, true)).toBe(size);
     expect(view.getUint32(local + 14, true)).toBe(crc);
     expect(view.getUint32(local + 18, true)).toBe(view.getUint32(at + 20, true));
     expect(view.getUint32(local + 22, true)).toBe(size);

@@ -33,7 +33,9 @@ export interface InputChange {
    * When, in seconds from the start. The change is made between two frames, before the step from
    * the last frame at or before this time, as the page's player makes one: the next frame is the
    * first that can show it, and a machine transition it starts shows a frame later (machines step
-   * after their layers). A change too late to show, at or after the last frame, is refused.
+   * after their layers). A change at or after the last frame is refused, as no frame can show it;
+   * one on the frame before the last shows only what it changes at once (a transition it starts
+   * does not).
    */
   readonly at: number;
   /** The input's name, one the document's machines declare. */
@@ -63,12 +65,16 @@ function check(name: string, value: number): number {
 /** The last frame at or before `at`, `fps` frames a second (a time on a frame is that frame). */
 const frameAt = (at: number, fps: number) => Math.floor(at * fps + 1e-6);
 
+/** A time in seconds for a message, to the millisecond. */
+const seconds = (time: number) => Number(time.toFixed(3));
+
 /**
  * `changes` checked against `inputs` and a sequence of `count` frames, in order of time (equal
  * times keep their order), each with the last frame at or before it: the change is made before
  * the step from that frame, so the next frame is the first that can show it. Throws a RangeError
- * for a change of an unknown input, with a value its input does not take, before the start or too
- * late to show (at or after the last frame).
+ * for a change of an unknown input, with a value its input does not take, before the start, or at
+ * or after the last frame, as no frame can show it (one on the frame before the last shows only
+ * what it changes at once: a transition it starts does not).
  */
 function scheduleOf(inputs: Inputs, changes: readonly InputChange[], count: number, fps: number) {
   for (const { at, input, value } of changes) {
@@ -78,7 +84,7 @@ function scheduleOf(inputs: Inputs, changes: readonly InputChange[], count: numb
       throw new RangeError(`Input change: no input "${input}" (inputs: ${known}).`);
     }
     if (!(at >= 0 && frameAt(at, fps) < count - 1)) {
-      const last = (count - 1) / fps;
+      const last = seconds((count - 1) / fps);
       throw new RangeError(
         count === 1
           ? `Input change "${input}": a sequence of one frame shows no change, got one at ${at}.`
@@ -207,8 +213,9 @@ export async function exportFrame(
  * start at their defaults and change as `inputs` says. A change is made between two frames,
  * before the step from the last frame at or before its time, as the page's player makes one: the
  * next frame is the first that can show it, and a machine transition it starts shows a frame
- * later (machines step after their layers). Changes too late to show are refused, and every
- * change is checked before a frame is drawn. A frame that fails to be made (a lost WebGL context,
+ * later (machines step after their layers). A change at or after the last frame is refused, as no
+ * frame can show it; one on the frame before the last shows only what it changes at once (a
+ * transition it starts does not). Every change is checked before a frame is drawn. A frame that fails to be made (a lost WebGL context,
  * a PNG not encoded) is an error that names it.
  */
 export async function exportFrames(
@@ -242,8 +249,11 @@ export async function exportFrames(
       try {
         frames.push(await maker.make(scene, built.camera));
       } catch (error) {
-        const why = error instanceof Error ? error.message : String(error);
-        throw new Error(`Frame export: frame ${i} at ${i / fps} s failed: ${why}`, {
+        const why = (error instanceof Error ? error.message : String(error)).replace(
+          /^Frame export: /,
+          '',
+        );
+        throw new Error(`Frame export: frame ${i} at ${seconds(i / fps)} s failed: ${why}`, {
           cause: error,
         });
       }
