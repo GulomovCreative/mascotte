@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { App } from '../src/app.tsx';
-import { newDocument } from '../src/files/documents.ts';
+import { documentText, newDocument } from '../src/files/documents.ts';
 import { keptDraft } from '../src/files/drafts.ts';
 import { setProp } from '../src/model/commands.ts';
 import { editor, offeredDraft, openDocument, state } from '../src/store.ts';
@@ -140,8 +140,16 @@ describe('editor menu', () => {
     ) {
       clicks.push(this.download);
     });
+    const blobs: Blob[] = [];
+    const createObjectURL = URL.createObjectURL.bind(URL);
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      blobs.push(blob as Blob);
+      return createObjectURL(blob);
+    });
     button(root, 'Save').click();
     await expect.poll(() => clicks).toEqual(['Miso.json']);
+    expect(blobs.map((blob) => blob.type)).toEqual(['application/json']);
+    expect(await blobs[0]?.text()).toBe(documentText(state.value.document));
     await expect.poll(() => title(root)).toBe('Miso — Miso.json');
     // The download may yet be cancelled: the draft of the edit stays.
     await expect.poll(() => keptDraft()?.text).toBe(JSON.stringify(state.value.document));
