@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@mascotte/engine": "workspace:*",
+    "@mascotte/format": "workspace:*",
     "@mascotte/player": "workspace:*",
     "@mascotte/reference": "workspace:*"
   },
