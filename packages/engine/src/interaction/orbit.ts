@@ -1,4 +1,4 @@
-import type { Camera } from '@mascotte/engine';
+import type { Camera } from '../scene/camera.ts';
 
 /**
  * The viewport's own camera, apart from the document's: it turns about `target` (yaw about the
@@ -45,7 +45,7 @@ export function applyOrbit(camera: Camera, orbit: Orbit, like: Camera): void {
 }
 
 /** Turned by a drag of `dx`, `dy` pixels: right turns the mascot right, down tips it toward you. */
-export function turn(orbit: Orbit, dx: number, dy: number): Orbit {
+export function turnOrbit(orbit: Orbit, dx: number, dy: number): Orbit {
   const pitch = Math.max(-PITCH, Math.min(PITCH, orbit.pitch + dy * TURN));
   return { ...orbit, yaw: orbit.yaw - dx * TURN, pitch };
 }
@@ -55,7 +55,7 @@ export function turn(orbit: Orbit, dx: number, dy: number): Orbit {
  * scene follows the pointer (at the target's depth, in perspective). `camera` is where the orbit
  * puts it (its axes say which way is across).
  */
-export function pan(orbit: Orbit, camera: Camera, dx: number, dy: number): Orbit {
+export function panOrbit(orbit: Orbit, camera: Camera, dx: number, dy: number): Orbit {
   const m = camera.worldMatrix;
   const k = 1 / orbit.zoom;
   const { x, y, z } = orbit.target;
@@ -70,6 +70,6 @@ export function pan(orbit: Orbit, camera: Camera, dx: number, dy: number): Orbit
 }
 
 /** Zoomed in by `factor` (out for less than 1), within bounds. */
-export function zoom(orbit: Orbit, factor: number): Orbit {
+export function zoomOrbit(orbit: Orbit, factor: number): Orbit {
   return { ...orbit, zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, orbit.zoom * factor)) };
 }

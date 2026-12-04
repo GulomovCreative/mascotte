@@ -1,12 +1,20 @@
 import {
+  applyOrbit,
   Camera,
   CanvasRenderer,
   CLICK_DISTANCE,
+  type DebugView,
+  drawOverlay,
   type Viewport as Frame,
   HitTester,
   type Node,
+  type Orbit,
+  orbitFrom,
+  panOrbit,
   Scene,
+  turnOrbit,
   WebGLRenderer,
+  zoomOrbit,
 } from '@mascotte/engine';
 import { type Mat3x4, mat3x4 } from '@mascotte/math';
 import { effect, signal } from '@preact/signals';
@@ -27,8 +35,6 @@ import {
   type Transform,
   transformOf,
 } from './gizmo.ts';
-import { applyOrbit, type Orbit, orbitFrom, pan, turn, zoom } from './orbit.ts';
-import { type DebugView, drawOverlay } from './overlay.ts';
 
 /** Draws `scene` from `camera` in `frame`, anew. */
 type Draw = (scene: Scene, camera: Camera, frame: Frame) => void;
@@ -581,7 +587,7 @@ export function Viewport() {
       if (viewCamera.peek() !== 'orbit') return;
       const current = currentOrbit();
       if (!current) return;
-      orbit.value = press.pan ? pan(current, own, dx, dy) : turn(current, dx, dy);
+      orbit.value = press.pan ? panOrbit(current, own, dx, dy) : turnOrbit(current, dx, dy);
     };
     const onUp = (event: PointerEvent) => {
       if (grab && event.pointerId === grab.id) {
@@ -618,7 +624,7 @@ export function Viewport() {
       // A wheel that counts lines moves some 16 pixels a line.
       const delta =
         event.deltaMode === WheelEvent.DOM_DELTA_LINE ? event.deltaY * 16 : event.deltaY;
-      orbit.value = zoom(current, Math.exp(-delta * 0.001));
+      orbit.value = zoomOrbit(current, Math.exp(-delta * 0.001));
     };
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
