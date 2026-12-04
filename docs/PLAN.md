@@ -64,11 +64,12 @@ packages/
 apps/
   playground/  examples, debugging, benchmarks
   editor/      editor (separate plan, stage 6)
+  site/        project site, published on GitHub Pages with the editor and playground
 reference/     reference scenes and frame snapshots
 docs/
 ```
 
-Tools: Vite for the playground and builds, Vitest for tests, `@napi-rs/canvas` for rendering in Node and frame snapshot tests, Vitest browser mode with Playwright and Chromium on SwiftShader for WebGL snapshots, Biome as linter and formatter, CI on GitHub Actions.
+Tools: Vite for the playground and builds, Vitest for tests, `@napi-rs/canvas` for rendering in Node and frame snapshot tests, Vitest browser mode with Playwright and Chromium on SwiftShader for WebGL snapshots, Biome as linter and formatter, CI on GitHub Actions, which also publishes the site to GitHub Pages.
 
 ### 5.2. Frame pipeline
 
@@ -502,7 +503,7 @@ Status: **in progress** · [milestone](https://github.com/GulomovCreative/mascot
 
 **Done when** the reference mascots can be rebuilt in the editor and play in the player as the originals do (EDITOR.md, section 1). The editor is published with the project site (#48).
 
-The editor half is met and kept by acceptance tests that drive the panels as an author does: `apps/editor/test/rebuild.test.tsx` rebuilds Gloop and Miso from a new document, `rebuild-pip.test.tsx` rebuilds Pip's animation on its tree, and `save-plays.test.tsx` opens, changes and saves each reference mascot; each checks every undo and redo step. What is left is publishing the editor with the site (#48).
+The editor half is met and kept by acceptance tests that drive the panels as an author does: `apps/editor/test/rebuild.test.tsx` rebuilds Gloop and Miso from a new document, `rebuild-pip.test.tsx` rebuilds Pip's animation on its tree, and `save-plays.test.tsx` opens, changes and saves each reference mascot; each checks every undo and redo step. The site (`apps/site`, #48) publishes the editor at https://gulomovcreative.github.io/mascotte/editor/, built and deployed from `main` by the Pages workflow.
 
 ## 10. Open questions
 

@@ -232,6 +232,25 @@ importers:
         specifier: 8.3.5
         version: 8.3.5(@types/node@26.6.6)
 
+  apps/site:
+    dependencies:
+      '@mascotte/player':
+        specifier: workspace:*
+        version: link:../../packages/player
+      '@mascotte/reference':
+        specifier: workspace:*
+        version: link:../../reference
+    devDependencies:
+      '@mascotte/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@mascotte/format':
+        specifier: workspace:*
+        version: link:../../packages/format
+      vite:
+        specifier: 8.3.5
+        version: 8.3.5(@types/node@26.6.6)
+
   packages/engine:
     devDependencies:
       '@mascotte/math':

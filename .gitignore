@@ -4,3 +4,4 @@ dist/
 reference/test/__diff__/
 *.tsbuildinfo
 .vitest/
+dist-pages/

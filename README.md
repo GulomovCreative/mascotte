@@ -4,6 +4,8 @@ A library for animated stylized 3D mascots. It builds shapes from simple primiti
 
 The style and primitive geometry come from [Zdog](https://github.com/metafizzy/zdog) by Metafizzy (MIT). The core is written from scratch. The Zdog copy used to compare images has been removed; its frames and numbers remain as test references. See [NOTICE](NOTICE) for details.
 
+The site, with live mascots, the player's API, the editor and the playground: https://gulomovcreative.github.io/mascotte/
+
 ## Status
 
 Early stage. The new core draws the reference scenes the same way Zdog does. Compatibility with the Zdog API is not planned.
@@ -28,13 +30,18 @@ pnpm test:gl           # WebGL2 tests in headless Chromium (SwiftShader)
 pnpm typecheck         # type checking
 pnpm lint              # linter and formatting (Biome)
 pnpm format            # fix formatting
-pnpm build             # build the playground
+pnpm dev:site          # project site
+pnpm dev:editor        # editor
+pnpm build             # build the apps
+pnpm build:pages       # the site with the editor and the playground, as published, in dist-pages/
 ```
 
 Structure:
 
 - `packages/`: engine packages `math`, `engine`, `format`, `player`;
 - `apps/playground`: examples and debugging, WebGL2 and Canvas 2D scenes and a benchmark;
+- `apps/editor`: the mascot editor;
+- `apps/site`: the project site; the Pages workflow publishes it from `main` with the editor at `editor/` and the playground at `playground/`;
 - `reference/`: reference scenes on the new core, scenes for the new core only, and the benchmark; frame snapshots are in `reference/snapshots/`: Canvas 2D, WebGL (`gl/`) and frozen Zdog frames (`zdog/`) that the reference scenes are compared against.
 
 If a snapshot test fails, the actual frame and the diff map are in `reference/test/__diff__/` (for WebGL, in `reference/test/__diff__/gl/`). Snapshots are created and updated only by `pnpm snapshots:update` and `pnpm snapshots:update:gl`; a regular test run does not write them. Updating is disabled in CI. The Zdog frames in `reference/snapshots/zdog/` are never regenerated, since the Zdog copy no longer exists.
