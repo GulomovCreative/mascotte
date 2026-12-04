@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mascotte: animated mascots for the web</title>
+    <meta
+      name="description"
+      content="Mascots built from round 3D shapes with thick strokes, stored as JSON and played on a canvas with WebGL2. React to the pointer, switch palettes, export frames."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="mark" href="./"><img src="/favicon.svg" alt="" width="28" height="28" />Mascotte</a>
+      <nav aria-label="Sections">
+        <a href="#embed">Embed</a>
+        <a href="#api">API</a>
+        <a href="#make">Make your own</a>
+        <a href="https://github.com/GulomovCreative/mascotte">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1 class="wordmark">Mascotte</h1>
+        <p class="lede">
+          Animated mascots for web pages. Each one is a JSON document: round 3D shapes drawn flat
+          with thick strokes, a rig, and the motions that bring it to life. The player draws it
+          with WebGL2 and lets it answer the pointer.
+        </p>
+        <p class="links">
+          <a class="button primary" href="editor/">Open the editor</a>
+          <a class="button" href="playground/">Playground</a>
+          <a class="button" href="https://github.com/GulomovCreative/mascotte">Source on GitHub</a>
+        </p>
+
+        <div class="cast">
+          <figure class="mascot" data-mascot="pip">
+            <canvas role="img" aria-label="Pip, a round yellow chick, playing live"></canvas>
+            <figcaption>
+              <strong>Pip</strong>
+              <span>A chick. Hover to cheer it up, click to startle it, drag to turn it.</span>
+            </figcaption>
+          </figure>
+          <figure class="mascot" data-mascot="gloop">
+            <canvas role="img" aria-label="Gloop, a slime, playing live"></canvas>
+            <figcaption>
+              <strong>Gloop</strong>
+              <span>A slime. Click and it hops; drag to turn it.</span>
+              <span class="swatches"></span>
+            </figcaption>
+          </figure>
+          <figure class="mascot" data-mascot="miso">
+            <canvas role="img" aria-label="Miso, a cat on four legs, playing live"></canvas>
+            <figcaption>
+              <strong>Miso</strong>
+              <span>A cat. It watches the pointer and hops on a click.</span>
+              <span class="swatches"></span>
+            </figcaption>
+          </figure>
+        </div>
+        <p class="note">
+          Three archetypes, one shared library of motions. Every mascot above is a document played
+          by the same <code>Player</code>.
+        </p>
+      </section>
+
+      <section id="embed" class="band">
+        <div class="split">
+          <div>
+            <h2>Put a mascot on your page</h2>
+            <p>
+              Give the player a canvas and a document. It fits the mascot into the canvas, runs
+              its animation and sends pointer events to the inputs you name.
+            </p>
+            <pre><code>import { Ticker } from '@mascotte/engine';
+import { bindTickerToPage, Player } from '@mascotte/player';
+
+// Stop every mascot while the tab is hidden
+// or the visitor asks for reduced motion.
+bindTickerToPage(Ticker.shared);
+
+const canvas = document.querySelector('canvas');
+const json = await fetch('gloop.json').then((r) =&gt; r.text());
+
+const player = new Player(canvas, json, {
+  // A click on the mascot fires its poke input.
+  pointer: { click: 'poke' },
+  // A drag turns it; it turns back in half a second.
+  turn: { settle: 0.5 },
+});</code></pre>
+            <p class="aside">
+              The packages are not on npm yet. Until they are, clone the repository, run
+              <code>pnpm install</code> and depend on <code>@mascotte/player</code> from the
+              workspace.
+            </p>
+          </div>
+
+          <figure class="mascot demo" data-mascot="gloop">
+            <canvas role="img" aria-label="Gloop, driven by the buttons below"></canvas>
+            <figcaption>
+              <span>Each control makes the call next to it.</span>
+              <ul class="calls">
+                <li>
+                  <button type="button" data-action="poke">Poke</button>
+                  <code>player.inputs.fire('poke')</code>
+                </li>
+                <li>
+                  <button type="button" data-action="pause">Pause</button>
+                  <span><code>player.pause()</code>, <code>player.play()</code></span>
+                </li>
+                <li>
+                  <button type="button" data-action="png">Save PNG</button>
+                  <code>player.exportFrame({ pixelRatio: 2 })</code>
+                </li>
+                <li class="palette">
+                  <span class="swatches"></span>
+                  <code>player.setPalette('berry')</code>
+                </li>
+              </ul>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="api" class="reference">
+        <h2>Player API</h2>
+        <p class="intro">
+          Everything comes from <code>@mascotte/player</code>. A bad document throws a
+          <code>DocumentError</code> that lists every problem with its path, for example
+          <code>root.children[2].props.diameter: expected a number at least 0, got -1.</code>
+        </p>
+
+        <h3 id="api-constructor"><code>new Player(canvas, document, options?)</code></h3>
+        <p>
+          Reads and builds the document (a JSON string or a parsed object) and draws its first
+          frame. The canvas stays yours: the player draws the document's frame whole and centered
+          in the canvas's CSS size, at the device pixel ratio, and picks up a resize on its next
+          frame. It pauses by itself while the canvas is off screen.
+        </p>
+
+        <h3 id="api-options">Options</h3>
+        <dl class="members">
+          <dt><code>pointer</code></dt>
+          <dd>
+            Which inputs the pointer drives over the mascot:
+            <code>{ hover, press, drag, click }</code>, each the name of an input the document's
+            state machines read, as in <code>{ hover: 'hover', click: 'poke' }</code>. Add
+            <code>target</code> (a node or rig slot) to count only part of the mascot. Off by
+            default.
+          </dd>
+          <dt><code>gaze</code></dt>
+          <dd>
+            The name of an <code>aim</code> or <code>lookAt</code> constraint in the document. The
+            head follows the pointer while it is over the canvas and eases back when it leaves.
+          </dd>
+          <dt><code>turn</code></dt>
+          <dd>
+            A drag anywhere on the canvas turns the mascot. <code>{ settle: 0.5 }</code> turns it
+            back over half a second; <code>speed</code> and <code>maxPitch</code> tune the drag.
+            Off (<code>null</code>) by default.
+          </dd>
+          <dt><code>params</code></dt>
+          <dd>
+            Values for the document's shape parameters, such as <code>{ earLength: 20 }</code>:
+            one document, a family of mascots. Unset ones keep their defaults.
+          </dd>
+          <dt><code>palette</code></dt>
+          <dd>The palette to start with. The document's first by default.</dd>
+          <dt><code>autoplay</code></dt>
+          <dd>Whether the animation runs from the start. <code>true</code> by default.</dd>
+          <dt><code>renderer</code></dt>
+          <dd>
+            <code>'auto'</code> (default) draws with WebGL2 and falls back to Canvas 2D where WebGL2
+            cannot start; <code>'webgl'</code> or <code>'canvas'</code> picks one.
+            <code>player.renderer</code> tells which one runs.
+          </dd>
+          <dt><code>onError</code></dt>
+          <dd>
+            Called with an error thrown in a frame or a pointer event; the player pauses, and
+            <code>play()</code> starts it again. <code>console.error</code> by default.
+          </dd>
+          <dt><code>ticker</code></dt>
+          <dd>The frame loop to run on. <code>Ticker.shared</code> by default.</dd>
+        </dl>
+
+        <h3 id="api-members">Playing</h3>
+        <dl class="members">
+          <dt><code>inputs</code></dt>
+          <dd>
+            The inputs of the document's state machines: <code>inputs.set('hover', true)</code>
+            for a bool or a number, <code>inputs.fire('poke')</code> for a trigger.
+          </dd>
+          <dt><code>play()</code>, <code>pause()</code>, <code>playing</code></dt>
+          <dd>
+            Start and stop time. A paused mascot keeps its last frame and still follows a drag or
+            a gaze, but a click does not fire.
+          </dd>
+          <dt><code>setPalette(name)</code>, <code>palette</code>, <code>palettes</code></dt>
+          <dd>
+            Recolor the mascot on the fly: nothing is rebuilt and the animation goes on.
+            <code>palettes</code> lists the document's palettes, the first being its base.
+          </dd>
+          <dt><code>load(document, { params, palette }?)</code></dt>
+          <dd>
+            Swap in another document without making a new player: the canvas, renderer, loop and
+            pointer stay. If the new one cannot be read, built or drawn, it throws and the running
+            mascot stays as it was. Read <code>inputs</code> again after a swap.
+          </dd>
+          <dt><code>render()</code></dt>
+          <dd>Draw the current pose now, fitting the canvas first. Useful while paused.</dd>
+          <dt><code>destroy()</code></dt>
+          <dd>Stop the loop, unbind the pointer and free the renderer. The canvas stays yours.</dd>
+          <dt>
+            <code>document</code>, <code>scene</code>, <code>animator</code>,
+            <code>machines</code>, <code>constraints</code>
+          </dt>
+          <dd>The running document as read, and the engine objects built from it.</dd>
+        </dl>
+
+        <h3 id="api-export">Export</h3>
+        <dl class="members">
+          <dt><code>exportFrame({ format, pixelRatio }?)</code></dt>
+          <dd>
+            The frame as it stands, as a <code>Blob</code>: <code>'png'</code> (default), drawn
+            the way the page draws it, or <code>'svg'</code>, as vectors.
+            <code>pixelRatio</code> scales the document's frame size; 1 by default.
+          </dd>
+          <dt><code>exportFrames({ duration, fps, inputs, format, pixelRatio })</code></dt>
+          <dd>
+            A sequence of frames from the start, for a video: <code>duration</code> seconds at
+            <code>fps</code> (30 by default). <code>inputs</code> schedules changes such as
+            <code>{ at: 0.5, input: 'poke' }</code>. It plays a copy, so the mascot on the page
+            does not move.
+          </dd>
+        </dl>
+
+        <h3 id="api-page">On the page</h3>
+        <dl class="members">
+          <dt><code>bindTickerToPage(Ticker.shared)</code></dt>
+          <dd>
+            Pauses the loop while the tab is hidden and while the visitor asks for reduced motion
+            (pass <code>{ reducedMotion: 'ignore' }</code> to keep playing). One call covers every
+            player on the loop.
+          </dd>
+        </dl>
+      </section>
+
+      <section id="make" class="band">
+        <div class="split">
+          <div>
+            <h2>Make your own</h2>
+            <p>
+              The editor builds a mascot the way the three above were made: shapes in a tree, a
+              rig of named slots, palettes and parameters, then clips, behaviors and state
+              machines on a timeline. It previews the mascot in the same player and saves the
+              document the player reads.
+            </p>
+            <p class="links">
+              <a class="button primary" href="editor/">Open the editor</a>
+              <a class="button" href="playground/">Playground</a>
+            </p>
+            <p>
+              The playground shows the engine's test scenes and the reference mascots under both
+              renderers. The
+              <a href="https://github.com/GulomovCreative/mascotte/blob/main/docs/EDITOR.md"
+                >editor plan</a
+              >
+              and the
+              <a href="https://github.com/GulomovCreative/mascotte/blob/main/docs/PLAN.md#7-document-format"
+                >format reference</a
+              >
+              cover the details.
+            </p>
+          </div>
+          <div>
+            <h3>The document</h3>
+            <p>
+              A versioned JSON file. Older versions are migrated when read; a newer one is refused.
+              This is Gloop, shortened:
+            </p>
+            <pre><code>{
+  "format": "mascotte",
+  "version": 1,
+  "meta": { "name": "Gloop" },
+  "archetype": "blob",
+  "params": {
+    "eyeSize": { "default": 18, "min": 10 }
+  },
+  "palettes": {
+    "mint": { "body": "#7fe0b4", "ink": "#1d3a30" },
+    "berry": { "body": "#c3a2ff" }
+  },
+  "view": {
+    "width": 240, "height": 240,
+    "background": "#fff4e6"
+  },
+  "camera": { "props": { "zoom": 1.4 } },
+  "root": {
+    "type": "Node", "id": "stage",
+    "children": []
+  },
+  "rig": { "slots": { "root": "gloop" } },
+  "motions": { "breathe": {}, "hop": {} },
+  "layers": [],
+  "machines": []
+}</code></pre>
+            <p class="aside">
+              <code>view</code> is the frame the player fits into the canvas, and
+              <code>camera</code> holds the camera's zoom, projection and light. Colors in the tree
+              name a palette role, as in <code>{ "color": "body" }</code>.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bottom">
+      <p>
+        Mascotte is MIT licensed. Its style and primitive geometry come from
+        <a href="https://github.com/metafizzy/zdog">Zdog</a> by Metafizzy.
+      </p>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
