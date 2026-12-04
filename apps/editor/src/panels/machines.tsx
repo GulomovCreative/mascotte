@@ -831,7 +831,8 @@ export function InputControls(props: {
               label={`Input ${name}`}
               value={inputs.get(name)}
               onValue={(next) => {
-                if (next !== undefined) inputs.set(name, next);
+                // The field is not optional: it never gives undefined.
+                inputs.set(name, next as number);
                 redraw((n) => n + 1);
               }}
             />

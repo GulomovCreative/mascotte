@@ -213,6 +213,21 @@ describe('state machine editor', () => {
     ]);
   });
 
+  it('sets a number input in the preview, and fires a trigger only while it plays', async () => {
+    const pip = readDocument(pipDocument());
+    const [emotion, ...others] = pip.machines as MachineDocument[];
+    const inputs = [...(emotion?.inputs ?? []), { name: 'mood', type: 'number' as const }];
+    await mount({ ...pip, machines: [{ ...(emotion as MachineDocument), inputs }, ...others] });
+    expect(button('Fire poke').disabled).toBe(true);
+    await press('Play');
+    expect(button('Fire poke').disabled).toBe(false);
+    await change('Input mood', '0.5', '.machine-preview');
+    expect(state.value.scene?.animator.inputs.get('mood')).toBe(0.5);
+    expect(control('Input mood', '.machine-preview').value).toBe('0.5');
+    await press('Stop');
+    expect(button('Fire poke').disabled).toBe(true);
+  });
+
   it('stops the preview when the panel closes, at rest', async () => {
     await mount(readDocument(gloopDocument));
     await press('Play');
