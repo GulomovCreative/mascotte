@@ -34,7 +34,7 @@ pnpm build             # build the playground
 Structure:
 
 - `packages/`: engine packages `math`, `engine`, `format`, `player`;
-- `apps/playground`: examples and debugging, WebGL2 and Canvas 2D scenes and a benchmark;
+- `apps/playground`: examples with camera, input, palette and parameter controls, a debug view, a side-by-side comparison with the frozen Zdog frames and a benchmark, in WebGL2 or Canvas 2D;
 - `reference/`: reference scenes on the new core, scenes for the new core only, and the benchmark; frame snapshots are in `reference/snapshots/`: Canvas 2D, WebGL (`gl/`) and frozen Zdog frames (`zdog/`) that the reference scenes are compared against.
 
 If a snapshot test fails, the actual frame and the diff map are in `reference/test/__diff__/` (for WebGL, in `reference/test/__diff__/gl/`). Snapshots are created and updated only by `pnpm snapshots:update` and `pnpm snapshots:update:gl`; a regular test run does not write them. Updating is disabled in CI. The Zdog frames in `reference/snapshots/zdog/` are never regenerated, since the Zdog copy no longer exists.
