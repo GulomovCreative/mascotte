@@ -77,7 +77,6 @@ function swatches(figure: HTMLElement, player: Player): void {
     button.setAttribute('aria-pressed', String(name === player.palette));
     button.addEventListener('click', () => {
       player.setPalette(name);
-      player.render(); // the new colors show while the loop is paused too
       for (const other of list.children) {
         other.setAttribute('aria-pressed', String(other === button));
       }

@@ -10,7 +10,9 @@ test('the document sample on the site reads, builds and animates', () => {
   expect(sample).toBeDefined();
   const built = buildDocument(readDocument(sample));
   const animator = new Animator(new Scene(built.root), { rig: built.rig });
-  expect(built.animate(animator).machines).toHaveLength(1);
+  const { machines } = built.animate(animator);
+  expect(machines.map((machine) => machine.state)).toEqual(['rest']);
   animator.inputs.fire('poke');
   animator.update(0.1);
+  expect(machines.map((machine) => machine.state)).toEqual(['hop']);
 });
