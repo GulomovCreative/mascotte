@@ -53,6 +53,8 @@ describe('internal access is closed', () => {
         'Inputs',
         'LOOP_MODES',
         'MAX_ANCHORS',
+        'ORBIT_MAX_ZOOM',
+        'ORBIT_MIN_ZOOM',
         'Node',
         'OWNER_SEPARATOR',
         'ObservedQuat',

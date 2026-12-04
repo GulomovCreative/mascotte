@@ -83,6 +83,8 @@ export {
 export { DragRotate, type DragRotateOptions } from './interaction/drag-rotate.ts';
 export {
   applyOrbit,
+  ORBIT_MAX_ZOOM,
+  ORBIT_MIN_ZOOM,
   type Orbit,
   orbitFrom,
   panOrbit,
