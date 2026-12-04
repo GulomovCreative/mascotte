@@ -300,12 +300,13 @@ export function Preview() {
         if (now) playing.current = now.playing;
         now?.destroy();
         previewPlayer.value = null;
-        // A destroyed WebGL renderer loses its canvas's context: each player has a canvas of its own.
-        const canvas = window.document.createElement('canvas');
-        host.replaceChildren(canvas);
         made.current = options;
-        const make = (from: typeof source) =>
-          new Player(canvas, from.document, {
+        const make = (from: typeof source) => {
+          // A destroyed WebGL renderer loses its canvas's context, as does a player that fails
+          // once its renderer is made: each try has a canvas of its own.
+          const canvas = window.document.createElement('canvas');
+          host.replaceChildren(canvas);
+          return new Player(canvas, from.document, {
             ...playerOptions(options),
             ...(from.palette === undefined ? {} : { palette: from.palette }),
             params: from.params,
@@ -315,13 +316,21 @@ export function Preview() {
               setPaused(`Preview paused: ${messageOf(thrown)}`);
             },
           });
+        };
         if (playing.current) setPaused(null);
         try {
           previewPlayer.value = make(source);
         } catch (thrown) {
           // The options may still fit the document that loaded last: play it rather than none.
           const loaded = last.current;
-          if (loaded && loaded.document !== source.document) previewPlayer.value = make(loaded);
+          if (loaded && loaded.document !== source.document) {
+            try {
+              previewPlayer.value = make(loaded);
+            } catch (again) {
+              // The current document's reason is the one to show.
+              console.error(again);
+            }
+          }
           throw thrown;
         }
       }

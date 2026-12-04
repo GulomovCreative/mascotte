@@ -151,6 +151,7 @@ describe('preview', () => {
     // Paused, nothing but a drag's turn moves the mascot, and that at once.
     await press('Pause');
     const still = await svg(made);
+    expect(await svg(made)).toBe(still);
     pointer('pointerdown');
     pointer('pointermove', 60);
     expect(await svg(made)).not.toBe(still);
@@ -210,6 +211,24 @@ describe('preview', () => {
     await change('Gaze', '');
     expect(document.querySelector('.preview .document-issues')).toBeNull();
     expect(player().document.constraints?.[0]?.name).toBe('look');
+  });
+
+  it('plays the version that loaded when a player fails after its renderer is made', async () => {
+    await mount(readDocument(gloopDocument));
+    vi.spyOn(Player.prototype, 'render').mockImplementationOnce(() => {
+      throw new Error('lost');
+    });
+    editor.value.execute(setDocumentField(['meta', 'name'], 'Glop'));
+    await settle();
+    expect(issuesText()).toBe('The preview shows an earlier version: lost');
+    // Made anew, the change fails to draw again: the last that loaded plays on a canvas of its own.
+    vi.spyOn(Player.prototype, 'render').mockImplementationOnce(() => {
+      throw new Error('lost again');
+    });
+    await change('Click', 'poke');
+    expect(player().document.meta.name).toBe('Gloop');
+    expect(player().renderer).toBe('webgl');
+    expect(issuesText()).toBe('The preview shows an earlier version: lost again');
   });
 
   it('stays paused through options it could not be made with', async () => {
@@ -326,6 +345,11 @@ describe('preview', () => {
     await change('Change 4 value', '0.7');
     await change('Change 4 input', 'hover');
     await change('Change 4 at (s)', '0.4');
+    await press('Add input change');
+    await change('Change 5 input', 'hover');
+    control('Change 5 value').click();
+    await change('Change 5 input', 'level');
+    await change('Change 5 at (s)', '0.5');
     await change('Duration (s)', '1');
     await change('FPS', '10');
     await change('Sequence format', 'svg');
@@ -344,6 +368,7 @@ describe('preview', () => {
         { at: 0.2, input: 'level', value: 0.5 },
         { at: 0.3, input: 'poke' },
         { at: 0.4, input: 'hover', value: false },
+        { at: 0.5, input: 'level', value: 0 },
       ],
     });
     expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('chick-frames.zip');
