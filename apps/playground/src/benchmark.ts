@@ -70,7 +70,7 @@ export function mountBenchmark(host: Host): () => void {
       element('div', { className: 'budget', title: '60 fps budget: 16.7 ms' }, bar),
       element('p', {
         className: 'hint',
-        textContent: 'The bar is the p95 against the 16.7 ms budget of 60 fps.',
+        textContent: 'The bar is the p95; the mark in its middle is the 16.7 ms budget of 60 fps.',
       }),
     );
     section(
@@ -134,8 +134,8 @@ export function mountBenchmark(host: Host): () => void {
         mean.number.textContent = summary.mean.toFixed(1);
         p95.number.textContent = summary.p95.toFixed(1);
         fps.number.textContent = String(Math.floor(1000 / summary.mean));
-        bar.style.width = `${Math.min(100, (summary.p95 / BUDGET) * 100)}%`;
-        bar.classList.toggle('over', summary.p95 > BUDGET);
+        // The bar runs to twice the budget, so an overrun shows how far it goes.
+        bar.style.width = `${Math.min(100, (summary.p95 / (2 * BUDGET)) * 100)}%`;
       } catch (error) {
         subscription.remove();
         host.error(error);

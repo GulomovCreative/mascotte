@@ -18,6 +18,7 @@ function byId<T extends HTMLElement>(id: string): T {
 }
 
 const nav = byId<HTMLElement>('examples');
+const picker = byId<HTMLSelectElement>('picker');
 const title = byId<HTMLHeadingElement>('title');
 const note = byId<HTMLParagraphElement>('note');
 const switches = byId<HTMLElement>('switches');
@@ -36,8 +37,18 @@ function go(change: Partial<State>): void {
 const groups = new Map<string, Example[]>();
 for (const example of examples)
   groups.set(example.group, [...(groups.get(example.group) ?? []), example]);
+// The list, and the same list as a select for narrow screens.
 for (const [group, items] of groups) {
   nav.append(element('h2', {}, group));
+  picker.append(
+    element(
+      'optgroup',
+      { label: group },
+      ...items.map((example) =>
+        element('option', { value: example.id, textContent: example.title }),
+      ),
+    ),
+  );
   for (const example of items) {
     const link = element('a', { href: `#example=${example.id}`, textContent: example.title });
     link.dataset.id = example.id;
@@ -48,6 +59,7 @@ for (const [group, items] of groups) {
     nav.append(link);
   }
 }
+picker.addEventListener('change', () => go({ example: picker.value }));
 
 let animate = true;
 let frames = 0;
@@ -120,7 +132,8 @@ function show(): void {
   if (location.hash !== hash) history.replaceState(null, '', hash);
   title.textContent = example.title;
   note.textContent = example.note;
-  document.title = `${example.title} · Mascotte playground`;
+  document.title = `${example.title}, Mascotte playground`;
+  picker.value = example.id;
   for (const link of nav.querySelectorAll('a')) {
     if (link.dataset.id === example.id) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');

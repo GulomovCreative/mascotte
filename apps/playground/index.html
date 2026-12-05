@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-scheme="auto">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,7 +9,15 @@
   </head>
   <body>
     <aside class="sidebar">
-      <p class="brand"><img src="/favicon.svg" alt="" width="22" height="22" /> mascotte <span>playground</span></p>
+      <p class="brand">
+        <img src="/favicon.svg" alt="" width="24" height="24" />
+        <span class="brand-name">Mascotte</span>
+        <span class="brand-part">playground</span>
+      </p>
+      <label class="picker">
+        <span class="visually-hidden">Example</span>
+        <select id="picker"></select>
+      </label>
       <nav id="examples" aria-label="Examples"></nav>
     </aside>
     <main class="main">
