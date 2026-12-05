@@ -61,6 +61,7 @@ packages/
   format/      document schema, validation, versions and migrations
   library/     archetypes and the slot-based motion library
   player/      embedding: document loading, loop, input, resize
+  theme/       design tokens, fonts and base CSS shared by the apps (docs/DESIGN.md)
 apps/
   playground/  examples, debugging, benchmarks
   editor/      editor (separate plan, stage 6)

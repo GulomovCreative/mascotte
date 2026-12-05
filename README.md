@@ -33,7 +33,7 @@ pnpm build             # build the playground
 
 Structure:
 
-- `packages/`: engine packages `math`, `engine`, `format`, `player`;
+- `packages/`: engine packages `math`, `engine`, `format`, `player`, and `theme` (design tokens and fonts, see `docs/DESIGN.md`);
 - `apps/playground`: examples with camera, input, palette and parameter controls, a debug view, a side-by-side comparison with the frozen Zdog frames and a benchmark, in WebGL2 or Canvas 2D;
 - `reference/`: reference scenes on the new core, scenes for the new core only, and the benchmark; frame snapshots are in `reference/snapshots/`: Canvas 2D, WebGL (`gl/`) and frozen Zdog frames (`zdog/`) that the reference scenes are compared against.
 
