@@ -51,6 +51,7 @@
   --focus-offset: 2px;
 }
 
+/* Dark is opt-in: an app follows the system with <html data-scheme="auto">. */
 @media (prefers-color-scheme: dark) {
   html[data-scheme="auto"] {
     color-scheme: dark;
@@ -92,7 +93,7 @@ body {
   *,
   *::before,
   *::after {
-    /* biome-ignore lint/complexity/noImportantStyles: must beat the apps component transitions */
+    /* biome-ignore lint/complexity/noImportantStyles: must beat the apps' component transitions */
     transition-duration: 0.01ms !important;
   }
 }

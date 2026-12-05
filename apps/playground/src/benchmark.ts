@@ -134,7 +134,8 @@ export function mountBenchmark(host: Host): () => void {
         mean.number.textContent = summary.mean.toFixed(1);
         p95.number.textContent = summary.p95.toFixed(1);
         fps.number.textContent = String(Math.floor(1000 / summary.mean));
-        // The bar runs to twice the budget, so an overrun shows how far it goes.
+        // The bar runs to twice the budget and stops there, so an overrun up to 2× shows how far
+        // it goes; the CSS budget mark at 50% depends on this factor of 2.
         bar.style.width = `${Math.min(100, (summary.p95 / (2 * BUDGET)) * 100)}%`;
       } catch (error) {
         subscription.remove();

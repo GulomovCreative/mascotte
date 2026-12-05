@@ -23,9 +23,20 @@ function block(header: string): Map<string, string> {
 describe('theme.css matches the DESIGN.md color table', () => {
   const light = block(':root');
   const dark = block('html[data-scheme="auto"]');
+  const tokens = rows.map(([token]) => token).sort();
+  /** The tokens of a block whose value is a color, so an undocumented color fails. */
+  const colors = (declarations: Map<string, string>) =>
+    [...declarations].filter(([, value]) => value.startsWith('#')).map(([token]) => token);
 
-  it('finds the whole table', () => {
-    expect(rows).toHaveLength(10);
+  it('declares exactly the table’s colors, in light and in dark', () => {
+    expect(tokens.length).toBeGreaterThan(0);
+    expect(colors(light).sort()).toEqual(tokens);
+    expect(colors(dark).sort()).toEqual(tokens);
+    expect([...dark.keys()].sort()).toEqual(tokens);
+  });
+
+  it('keeps the dark colors inside the dark color scheme query', () => {
+    expect(css).toMatch(/@media \(prefers-color-scheme: dark\) \{\s*html\[data-scheme="auto"\] \{/);
   });
 
   for (const [token, lightValue, darkValue] of rows) {
