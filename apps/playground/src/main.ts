@@ -1,97 +1,183 @@
 import { Ticker } from '@mascotte/engine';
 import { bindTickerToPage } from '@mascotte/player';
-import { type Example, type ExampleControls, examples } from './examples.ts';
+import { mountBenchmark } from './benchmark.ts';
+import { mountCompare } from './compare.ts';
+import { button, element, segmented } from './controls.ts';
+import { type Example, examples } from './examples.ts';
+import { readState, type State, writeState } from './state.ts';
+import { type Host, mountPlayer, mountScene } from './view.ts';
 
 // One frame loop per page: it pauses while the tab is hidden. The playground is a debugging
 // tool, so `prefers-reduced-motion` does not stop the animation here.
 bindTickerToPage(Ticker.shared, { reducedMotion: 'ignore' });
 
-function element<T extends HTMLElement>(id: string): T {
+function byId<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
   if (!node) throw new Error(`No element #${id}`);
   return node as T;
 }
 
-const nav = element<HTMLElement>('examples');
-const viewport = element<HTMLElement>('viewport');
-const title = element<HTMLHeadingElement>('example-title');
-const animateToggle = element<HTMLInputElement>('animate');
-const fpsLabel = element<HTMLSpanElement>('fps');
+const nav = byId<HTMLElement>('examples');
+const picker = byId<HTMLSelectElement>('picker');
+const title = byId<HTMLHeadingElement>('title');
+const note = byId<HTMLParagraphElement>('note');
+const switches = byId<HTMLElement>('switches');
+const stage = byId<HTMLElement>('stage');
+const panel = byId<HTMLElement>('panel');
 
-/** Shows an error instead of the example and logs it to the console. */
-function showError(error: unknown): void {
-  console.error(error);
-  fpsLabel.textContent = 'error';
-  const message = document.createElement('pre');
-  message.className = 'error';
-  message.textContent = error instanceof Error ? (error.stack ?? error.message) : String(error);
-  viewport.replaceChildren(message);
+const choices = examples.map((example) => ({
+  id: example.id,
+  compare: example.kind === 'scene' && example.zdog,
+}));
+
+function go(change: Partial<State>): void {
+  location.hash = writeState({ ...readState(location.hash, choices), ...change });
 }
-
-let frames = 0;
-let fpsStart = performance.now();
-const controls: ExampleControls = {
-  get animate() {
-    return animateToggle.checked;
-  },
-  frame() {
-    frames += 1;
-    const now = performance.now();
-    if (now - fpsStart >= 500) {
-      fpsLabel.textContent = `${Math.round((frames * 1000) / (now - fpsStart))} fps`;
-      frames = 0;
-      fpsStart = now;
-    }
-  },
-  error: showError,
-};
 
 const groups = new Map<string, Example[]>();
-for (const example of examples) {
+for (const example of examples)
   groups.set(example.group, [...(groups.get(example.group) ?? []), example]);
-}
+// The list, and the same list as a select for narrow screens.
 for (const [group, items] of groups) {
-  const heading = document.createElement('h3');
-  heading.textContent = group;
-  nav.append(heading);
+  nav.append(element('h2', {}, group));
+  picker.append(
+    element(
+      'optgroup',
+      { label: group },
+      ...items.map((example) =>
+        element('option', { value: example.id, textContent: example.title }),
+      ),
+    ),
+  );
   for (const example of items) {
-    const link = document.createElement('a');
-    link.href = `#${example.id}`;
-    link.textContent = example.title;
+    const link = element('a', { href: `#example=${example.id}`, textContent: example.title });
     link.dataset.id = example.id;
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      go({ example: example.id });
+    });
     nav.append(link);
   }
+}
+picker.addEventListener('change', () => go({ example: picker.value }));
+
+let animate = true;
+let frames = 0;
+let fpsStart = performance.now();
+const fps = element('span', { className: 'fps' });
+
+/**
+ * Shows an error in place of the example and logs it; where WebGL2 failed, offers Canvas 2D.
+ */
+function showError(error: unknown): void {
+  console.error(error);
+  fps.textContent = 'error';
+  const text = error instanceof Error ? (error.stack ?? error.message) : String(error);
+  stage.replaceChildren(element('pre', { className: 'error', textContent: text }));
+  if (readState(location.hash, choices).renderer === 'webgl' && /WebGL/.test(text)) {
+    stage.append(
+      element(
+        'p',
+        { className: 'buttons' },
+        'WebGL2 could not draw here.',
+        button('Use Canvas 2D', () => go({ renderer: 'canvas' })),
+      ),
+    );
+  }
+}
+
+function countFrame(): void {
+  frames += 1;
+  const now = performance.now();
+  if (now - fpsStart >= 500) {
+    fps.textContent = `${Math.round((frames * 1000) / (now - fpsStart))} fps`;
+    frames = 0;
+    fpsStart = now;
+  }
+}
+
+function mount(example: Example, state: State): () => void {
+  const at: Host = {
+    stage,
+    panel,
+    renderer: state.renderer,
+    // A getter, read every frame: the switch changes it while the example runs.
+    get animate() {
+      return animate;
+    },
+    frame: countFrame,
+    error: showError,
+  };
+  if (example.kind === 'benchmark') return mountBenchmark(at);
+  if (example.kind === 'player') return mountPlayer(example, at);
+  if (state.mode === 'compare' && example.zdog) return mountCompare(example, at);
+  return mountScene(example, at);
 }
 
 let unmount: (() => void) | undefined;
 
-function show(id: string): void {
+function show(): void {
   unmount?.();
   unmount = undefined;
-  viewport.replaceChildren();
-  fpsLabel.textContent = '';
+  stage.replaceChildren();
+  panel.replaceChildren();
+  switches.replaceChildren();
+  fps.textContent = '';
 
-  const example = examples.find((item) => item.id === id) ?? examples[0];
-  if (!example) {
-    title.textContent = 'No examples';
-    return;
-  }
-  if (example.id !== id) {
-    if (id) console.warn(`Example "${id}" not found, showing "${example.id}".`);
-    history.replaceState(null, '', `#${example.id}`);
-  }
-
+  const state = readState(location.hash, choices);
+  const example = examples.find((item) => item.id === state.example);
+  if (!example) return;
+  // An unknown example or mode is replaced in the address too, without a history entry.
+  const hash = writeState(state);
+  if (location.hash !== hash) history.replaceState(null, '', hash);
   title.textContent = example.title;
+  note.textContent = example.note;
+  document.title = `${example.title}, Mascotte playground`;
+  picker.value = example.id;
   for (const link of nav.querySelectorAll('a')) {
     if (link.dataset.id === example.id) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+
+  const comparing = state.mode === 'compare';
+  if (example.kind === 'scene' && example.zdog) {
+    segmented(
+      switches,
+      [
+        { value: 'view', label: 'Live' },
+        { value: 'compare', label: 'Compare with Zdog' },
+      ],
+      state.mode,
+      (mode) => go({ mode }),
+    );
+  }
+  segmented(
+    switches,
+    [
+      { value: 'webgl', label: 'WebGL2' },
+      { value: 'canvas', label: 'Canvas 2D' },
+    ],
+    state.renderer,
+    (renderer) => go({ renderer }),
+  );
+  if (!comparing) {
+    const play = button(animate ? 'Pause' : 'Play', () => {
+      animate = !animate;
+      play.textContent = animate ? 'Pause' : 'Play';
+      play.setAttribute('aria-pressed', String(!animate));
+    });
+    play.setAttribute('aria-pressed', String(!animate));
+    switches.append(play, fps);
+  }
+
   try {
-    unmount = example.mount(viewport, controls);
+    unmount = mount(example, state);
   } catch (error) {
+    // The example undid what it had made; its half-built controls go too.
+    panel.replaceChildren();
     showError(error);
   }
 }
 
-window.addEventListener('hashchange', () => show(location.hash.slice(1)));
-show(location.hash.slice(1));
+window.addEventListener('hashchange', show);
+show();

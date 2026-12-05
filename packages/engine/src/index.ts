@@ -82,6 +82,16 @@ export {
 } from './animation/ticker.ts';
 export { DragRotate, type DragRotateOptions } from './interaction/drag-rotate.ts';
 export {
+  applyOrbit,
+  ORBIT_MAX_ZOOM,
+  ORBIT_MIN_ZOOM,
+  type Orbit,
+  orbitFrom,
+  panOrbit,
+  turnOrbit,
+  zoomOrbit,
+} from './interaction/orbit.ts';
+export {
   CLICK_DISTANCE,
   type PointerHandler,
   PointerInputs,
@@ -111,6 +121,7 @@ export {
 } from './render/gl/webgl.ts';
 export { type Hit, HitTester, type HitViewport } from './render/hit-test.ts';
 export { type Cutter, cutValue, type SplitTarget, splitPath } from './render/occlusion.ts';
+export { type DebugView, drawOverlay, type OverlayScene } from './render/overlay.ts';
 export { ScreenOp, ScreenPath } from './render/screen-path.ts';
 export { SvgRenderer } from './render/svg.ts';
 export { faceColor, HIGHLIGHT_ABOVE, SHADOW_BELOW } from './render/tone.ts';

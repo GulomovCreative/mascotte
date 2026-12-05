@@ -1,16 +1,13 @@
-import {
-  type Camera,
-  createProjectedPoint,
-  DepthSorter,
-  decalAnchor,
-  type Node,
-  type Rig,
-  type Scene,
-} from '@mascotte/engine';
+import type { Rig } from '../rig/rig.ts';
+import { type Camera, createProjectedPoint } from '../scene/camera.ts';
+import type { Node } from '../scene/node.ts';
+import type { Scene } from '../scene/scene.ts';
+import { DepthSorter } from './depth-sort.ts';
+import { decalAnchor } from './gl/collect.ts';
 
 /** What the debug view shows. */
 export interface DebugView {
-  /** The selected node's axes and pivot. */
+  /** The axes and pivot of `OverlayScene.selected`. */
   readonly axes: boolean;
   /** The rig's bones and its slots. */
   readonly bones: boolean;
@@ -18,7 +15,7 @@ export interface DebugView {
   readonly sort: boolean;
   /** A line from each decal to its anchor. */
   readonly anchors: boolean;
-  /** The document's frame (when looking through its camera). */
+  /** The frame `OverlayScene.view` gives, if any. */
   readonly frame: boolean;
 }
 
@@ -26,12 +23,13 @@ export interface DebugView {
 export interface OverlayScene {
   readonly scene: Scene;
   readonly camera: Camera;
-  readonly rig: Rig;
-  /** The built node of the selected document node (an instance's or a solid's own node). */
+  /** The rig whose bones are drawn; `null` for a scene without one. */
+  readonly rig: Rig | null;
+  /** The node whose axes are drawn; `null` for none. */
   readonly selected: Node | null;
-  /** CSS pixels per frame unit (1 for the orbit; the document's frame fitted, for its camera). */
+  /** CSS pixels per frame unit: how much larger than the frame the overlay is drawn. */
   readonly scale: number;
-  /** The document's frame, drawn when looking through its camera; else `null`. */
+  /** A frame to outline (dashed, centered), such as a document's view; else `null`. */
   readonly view: { readonly width: number; readonly height: number } | null;
 }
 
@@ -202,6 +200,6 @@ export function drawOverlay(
     ctx.setLineDash([]);
   }
   if (view.sort || view.anchors) drawSort(ctx, camera, scene, view.sort, view.anchors);
-  if (view.bones) drawBones(ctx, camera, overlay.rig);
+  if (view.bones && overlay.rig) drawBones(ctx, camera, overlay.rig);
   if (view.axes && overlay.selected) drawAxes(ctx, camera, overlay.selected);
 }

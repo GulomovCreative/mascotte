@@ -1,0 +1,99 @@
+/* Mascotte design system, see docs/DESIGN.md. Tokens and a minimal base layer only. */
+@import "@fontsource-variable/recursive/full.css";
+
+:root {
+  color-scheme: light;
+
+  --paper: #f6f8fb;
+  --sheet: #ffffff;
+  --ink: #26211e;
+  --graphite: #6b6560;
+  --rule: #dde3ea;
+  --pencil: #a9d6ef;
+  --blue: #2d7fb8;
+  --blue-wash: #e6f2fa;
+  --red: #d63c31;
+  --marker: #ffd84d;
+
+  /* The family is one variable font; the voice is chosen by its axes. */
+  --lettering-variation: "CASL" 1;
+  --text-variation: "CASL" 0;
+  --code-variation: "MONO" 1;
+  --font-lettering: "Recursive Variable", system-ui, sans-serif;
+  --font-text: "Recursive Variable", system-ui, sans-serif;
+  --font-code: "Recursive Variable", ui-monospace, monospace;
+  --lettering-weight: 800;
+  --lettering-spacing: -0.02em;
+
+  /* Major third from 16px; the dense steps are for editor and playground panels. */
+  --text-xs: 0.8rem;
+  --text-sm: 1rem;
+  --text-md: 1.25rem;
+  --text-lg: 1.563rem;
+  --text-xl: 1.953rem;
+  --text-2xl: 2.441rem;
+  --text-3xl: 3.052rem;
+  --text-4xl: 3.815rem;
+  --text-hero: clamp(3rem, 8vw, 5.5rem);
+  --text-dense-sm: 11.5px;
+  --text-dense: 13px;
+  --text-dense-lg: 15px;
+  --leading-body: 1.55;
+  --leading-heading: 1.1;
+
+  --radius-stage: 20px;
+  --radius-control: 10px;
+  --outline-stage: 2.5px;
+  --outline-control: 2px;
+
+  --shadow-floating: 0 12px 32px rgb(38 33 30 / 0.16);
+  --focus-ring: 2px solid var(--blue);
+  --focus-offset: 2px;
+}
+
+/* Dark is opt-in: an app follows the system with <html data-scheme="auto">. */
+@media (prefers-color-scheme: dark) {
+  html[data-scheme="auto"] {
+    color-scheme: dark;
+
+    --paper: #1b1e24;
+    --sheet: #23272f;
+    --ink: #eceff4;
+    --graphite: #9aa3b2;
+    --rule: #343a45;
+    --pencil: #3b5a70;
+    --blue: #7cc4ec;
+    --blue-wash: #253949;
+    --red: #ff6b5e;
+    --marker: #ffd84d;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-variation-settings: var(--text-variation);
+  line-height: var(--leading-body);
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: must beat the apps' component transitions */
+    transition-duration: 0.01ms !important;
+  }
+}

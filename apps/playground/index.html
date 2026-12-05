@@ -1,25 +1,36 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-scheme="auto">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Mascotte Playground</title>
+    <title>Mascotte playground</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <aside class="sidebar">
-      <h1>Mascotte</h1>
+      <p class="brand">
+        <img src="/favicon.svg" alt="" width="24" height="24" />
+        <span class="brand-name">Mascotte</span>
+        <span class="brand-part">playground</span>
+      </p>
+      <label class="picker">
+        <span class="visually-hidden">Example</span>
+        <select id="picker"></select>
+      </label>
       <nav id="examples" aria-label="Examples"></nav>
     </aside>
-    <main class="stage">
+    <main class="main">
       <header class="toolbar">
-        <h2 id="example-title">Example</h2>
-        <label><input id="animate" type="checkbox" checked /> Animation</label>
-        <span id="fps" class="fps"></span>
+        <div class="heading">
+          <h1 id="title">Example</h1>
+          <p id="note"></p>
+        </div>
+        <div id="switches" class="switches"></div>
       </header>
-      <div id="viewport" class="viewport"></div>
+      <div id="stage" class="stage"></div>
     </main>
+    <aside id="panel" class="panel" aria-label="Controls"></aside>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

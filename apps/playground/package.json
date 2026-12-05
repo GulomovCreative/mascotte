@@ -10,8 +10,10 @@
   },
   "dependencies": {
     "@mascotte/engine": "workspace:*",
+    "@mascotte/format": "workspace:*",
     "@mascotte/player": "workspace:*",
-    "@mascotte/reference": "workspace:*"
+    "@mascotte/reference": "workspace:*",
+    "@mascotte/theme": "workspace:*"
   },
   "devDependencies": {
     "vite": "8.3.5"
