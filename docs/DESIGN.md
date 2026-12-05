@@ -73,7 +73,9 @@ strings, no arrows appended to links.
 - Only floating things (menus, popovers, tooltips) cast a shadow:
   `0 12px 32px rgb(38 33 30 / 0.16)` with a 1 px `--rule` edge.
 - Focus: 2 px `--blue` ring, 2 px offset, on every focusable element (inside a segmented control
-  the offset is 0, so the neighbouring segment does not cover the ring).
+  the offset is 0, so the neighbouring segment does not cover the ring; tabs and tree rows, which
+  sit edge to edge, draw it inset). A pressed segment is filled with `--ink`, its text `--sheet`, so
+  blue always means focus or selection, never "on".
 
 ## Motion
 
