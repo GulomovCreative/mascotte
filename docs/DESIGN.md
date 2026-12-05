@@ -36,7 +36,8 @@ The mascots bring the color. The interface stays paper, ink and pencil around th
 
 Dark mode follows `prefers-color-scheme` in the editor and the playground, which opt in with
 `<html data-scheme="auto">`; a page without that attribute (the site) stays light.
-Text on `--red` is white. `--pencil` never carries meaning on its own (it fails contrast on
+Text on `--red` is white in light and `--paper` in dark (white on the dark `--red` fails
+contrast). `--pencil` never carries meaning on its own (it fails contrast on
 purpose); anything a person must see uses `--blue`.
 
 ## Type
@@ -108,7 +109,9 @@ sections with sentence-case headings. Below 900 px the controls move under the s
 **Editor.** A tool, dense and quiet: menu bar, scene tree on the left, viewport in the middle on a
 `--pencil` grid with blue-pencil guides, inspector on the right, timeline and other tabs at the
 bottom. Keys on the timeline are `--red` diamonds, the playhead is `--blue`, selection everywhere
-is `--blue-wash` with a `--blue` edge.
+is `--blue-wash` with a `--blue` edge. The viewport overlay and gizmo keep fixed axis colours
+(x red `#d63c31`, y green `#3a9a5b`, z blue `#2d7fb8`) whatever the scheme, because they draw over the
+document's own background.
 
 ## Writing
 
