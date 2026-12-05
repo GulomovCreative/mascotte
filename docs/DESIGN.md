@@ -26,15 +26,16 @@ The mascots bring the color. The interface stays paper, ink and pencil around th
 | `--paper` | `#f6f8fb` | `#1b1e24` | page and app background |
 | `--sheet` | `#ffffff` | `#23272f` | panels, stages, code, inputs |
 | `--ink` | `#26211e` | `#eceff4` | text, control outlines |
-| `--graphite` | `#6b6560` | `#9aa3b2` | secondary text, icons at rest |
-| `--rule` | `#dde3ea` | `#343a45` | dividers, panel edges, field borders at rest |
+| `--graphite` | `#6b6560` | `#9aa3b2` | secondary text, icons at rest, field borders at rest |
+| `--rule` | `#dde3ea` | `#343a45` | dividers, panel edges (never the only edge of a control) |
 | `--pencil` | `#a9d6ef` | `#3b5a70` | grids, construction lines (decoration only) |
 | `--blue` | `#2d7fb8` | `#7cc4ec` | selection, focus ring, links, guides that carry meaning |
 | `--blue-wash` | `#e6f2fa` | `#253949` | selected row, hovered row |
 | `--red` | `#d63c31` | `#ff6b5e` | keyframes, the primary action, recording, destructive confirm |
 | `--marker` | `#ffd84d` | `#ffd84d` | rare highlight: the current item in a list of mascots, a search hit |
 
-Dark mode follows `prefers-color-scheme` in the editor and the playground; the site stays light.
+Dark mode follows `prefers-color-scheme` in the editor and the playground, which opt in with
+`<html data-scheme="auto">`; a page without that attribute (the site) stays light.
 Text on `--red` is white. `--pencil` never carries meaning on its own (it fails contrast on
 purpose); anything a person must see uses `--blue`.
 
@@ -44,7 +45,8 @@ One family, [Recursive](https://www.recursive.design/), self-hosted through
 `@fontsource-variable/recursive` (the full axes file), in three voices:
 
 - **Lettering** (`--font-lettering`): Recursive Sans with `"CASL" 1`, weight 800, letter spacing
-  -0.02em. Titles only: the site's headings, the editor's empty-state title. It reads like a
+  -0.02em. Titles only, such as the site's headings, the playground's wordmark and example title, the
+editor's empty-state title. It reads like a
   hand-lettered sheet title.
 - **Text** (`--font-text`): Recursive Sans Linear (`"CASL" 0`), weights 400 and 600. Everything
   else: body, labels, menus, buttons.
@@ -55,20 +57,22 @@ Scale (major third from 16 px): 12.8, 16, 20, 25, 31.25, 39, 48.8, 61; the site'
 `clamp(3rem, 8vw, 5.5rem)`. Dense tools (editor, playground side panels) use 13 px text with 11.5
 and 15 px steps. Body line height 1.55, headings 1.1. Lines stay under 70 characters in prose.
 
-Labels are sentence case, weight 600, no tracking. No all-caps eyebrows, no middle-dot meta
+Headings and button labels are sentence case, weight 600, no tracking; field labels are weight
+400. No all-caps eyebrows, no middle-dot meta
 strings, no arrows appended to links.
 
 ## Shape and depth
 
 - Stages (where a mascot plays): 2.5 px `--ink` outline, radius 20 px, `--sheet` or the mascot's
-  own background, a faint `--pencil` grid inside in the tools.
+  own background, a faint `--pencil` grid around it in the tools.
 - Controls (buttons, segmented controls, chips): 2 px outline, radius 10 px (chips fully round).
   The primary button is filled `--red` with an `--ink` outline; secondary buttons are `--sheet` with
   an `--ink` outline; quiet buttons (toolbars) have no outline until hovered.
 - Panels in the tools are flat: `--sheet` on `--paper`, separated by 1 px `--rule`, no shadows.
 - Only floating things (menus, popovers, tooltips) cast a shadow:
   `0 12px 32px rgb(38 33 30 / 0.16)` with a 1 px `--rule` edge.
-- Focus: 2 px `--blue` ring, 2 px offset, on every focusable element.
+- Focus: 2 px `--blue` ring, 2 px offset, on every focusable element (inside a segmented control
+  the offset is 0, so the neighbouring segment does not cover the ring).
 
 ## Motion
 
@@ -99,7 +103,7 @@ Footer: editor, playground, GitHub, license
 
 **Playground.** Three columns on a full-height page: the list of mascots and scenes on the left,
 the stage on a `--pencil` grid in the middle with its toolbar above, controls on the right in
-sections with sentence-case headings. Below 900 px the controls move under the stage.
+sections with sentence-case headings. Below 900 px the controls move under the stage and the list becomes a select.
 
 **Editor.** A tool, dense and quiet: menu bar, scene tree on the left, viewport in the middle on a
 `--pencil` grid with blue-pencil guides, inspector on the right, timeline and other tabs at the
