@@ -24,14 +24,17 @@ describe('theme.css matches the DESIGN.md color table', () => {
   const light = block(':root');
   const dark = block('html[data-scheme="auto"]');
   const tokens = rows.map(([token]) => token).sort();
-  /** The tokens of a block whose value is a color, so an undocumented color fails. */
+  /**
+   * Every token of a block but the type, shape and depth ones named here: what is left must be the
+   * table's colors, so an undocumented color fails whatever its notation.
+   */
+  const NOT_COLORS = /^--(font|text|lettering|code|leading|radius|outline|shadow|focus)-/;
   const colors = (declarations: Map<string, string>) =>
-    [...declarations].filter(([, value]) => value.startsWith('#')).map(([token]) => token);
+    [...declarations.keys()].filter((token) => !NOT_COLORS.test(token));
 
   it('declares exactly the table’s colors, in light and in dark', () => {
     expect(tokens.length).toBeGreaterThan(0);
     expect(colors(light).sort()).toEqual(tokens);
-    expect(colors(dark).sort()).toEqual(tokens);
     expect([...dark.keys()].sort()).toEqual(tokens);
   });
 
